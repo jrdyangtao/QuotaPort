@@ -1,0 +1,21 @@
+name: Test installed update
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/upgrade.yml', 'scripts/upgrade_test.py']
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Upgrade disposable build to the published stable version
+        run: python3 scripts/upgrade_test.py
