@@ -54,6 +54,27 @@ with sync_playwright() as driver:
         def close_detail(key):
             page.click('[data-id="'+key+'"]' if panel else '#closeDetail')
 
+        sub.update(manage=False, manageRoute=False)
+        once = dict(a, canManage=False, canRoute=False, operationMark="", statusOnce="consent-one")
+        receive([once]+rows[1:])
+        if panel:
+            page.click('[data-id="east:41"]')
+            page.click("#changeStatus")
+        else:
+            page.click('[data-id="east:41"] [data-remote]')
+        assert "授权本次并停用" in page.inner_text("#applyRemote")
+        page.click("#applyRemote")
+        assert page.evaluate("events.filter(x=>x.action==='accountStatus').at(-1)") == dict(
+            action="accountStatus", site="east", id=41, target=True, authorizeOnce=True, operationMark="consent-one")
+        receive([dict(once,disabled=True,status="inactive",baseStatus="inactive",statusOnce="consent-two")]+rows[1:])
+        page.click("#changeStatus")
+        assert "授权本次并启用" in page.inner_text("#applyRemote")
+        page.click("#applyRemote")
+        assert page.evaluate("events.filter(x=>x.action==='accountStatus').at(-1).target") is False
+        receive([once]+rows[1:])
+        close_detail("east:41")
+        page.evaluate("events.length=0")
+        sub.update(manage=True, manageRoute=True)
         receive()
         assert page.locator(".row").count()==5
         if not panel:

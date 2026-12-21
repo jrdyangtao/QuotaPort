@@ -234,3 +234,40 @@ func TestSessionResumeAndDuplicate(t *testing.T) {
 		t.Fatal("disabled source")
 	}
 }
+
+func TestTemporaryReviewerDoesNotCountAsCurrent(t *testing.T) {
+	home := t.TempDir()
+	now := time.Now().Truncate(time.Second)
+	u := indexFixture(t, home)
+	for i, x := range []struct{ meta, model string }{
+		{"", "codex-auto-view"},
+		{"", "codex-auto-review"},
+		{"", "openai/CODEX_AUTO_REVIEW-2026-01"},
+		{`,"source":{"subagent":"review"}`, "gpt-5.4"},
+		{`,"originator":"codex-auto-view"`, "gpt-5.4"},
+		{"", "gpt-5.4"},
+	} {
+		path := filepath.Join(home, ".codex/sessions", now.Format("2006/01/02"), fmt.Sprintf("session-%d.jsonl", i))
+		data := liveEvent(now, "session_meta", fmt.Sprintf(`{"id":"s%d","cwd":"/tmp/test"%s}`, i, x.meta)) +
+			liveEvent(now, "event_msg", `{"type":"task_started","turn_id":"1"}`) +
+			liveEvent(now, "turn_context", fmt.Sprintf(`{"turn_id":"1","model":"%s"}`, x.model)) +
+			liveEvent(now, "event_msg", `{"type":"token_count","info":{"total_token_usage":{"input_tokens":10,"output_tokens":5},"last_token_usage":{"input_tokens":10,"output_tokens":5}}}`)
+		if i == 0 {
+			data += liveEvent(now, "response_item", `{"type":"function_call","name":"request_user_input","call_id":"x"}`)
+		}
+		fixtureFile(t, path, data)
+	}
+	var tracker sessionTracker
+	scanFixture(t, u, false)
+	tracker.index(u.snapshot(now))
+	for _, titles := range []bool{false, true} {
+		u.config.SessionTitles = titles
+		got := tracker.poll(u, now)
+		if got.Running != 1 || got.Waiting != 0 || len(got.Active) != 1 || got.Active[0].ID != identity("Codex", "s5") {
+			t.Fatalf("temporary reviewer in live feed %+v", got)
+		}
+	}
+	if len(u.events) != 6 {
+		t.Fatal("usage records changed", len(u.events))
+	}
+}

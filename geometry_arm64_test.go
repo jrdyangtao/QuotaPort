@@ -15,7 +15,7 @@ import (
 // Exercise the exact variadic call form used by objc.ID.Send on Apple Silicon.
 // Cross-testing under an emulator can supply a precompiled testdata/window.c.
 func TestNativeWindowArguments(t *testing.T) {
-	path := os.Getenv("QUOTALENS_TEST_FIXTURE")
+	path := os.Getenv("QUOTAPORT_TEST_FIXTURE")
 	if path == "" {
 		path = filepath.Join(t.TempDir(), "window.dylib")
 		mode := "-dynamiclib"

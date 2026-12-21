@@ -42,6 +42,10 @@ func controlSetup(t *testing.T) *controlFixture {
 		success := func(data Fields) { _ = json.NewEncoder(w).Encode(Fields{"code": 0, "data": data}) }
 		switch {
 		case r.Method == "GET" && r.URL.Path == path+"accounts":
+			if mode == "lite" {
+				delete(account, "created_at")
+				delete(account, "credentials")
+			}
 			success(Fields{"pages": 1, "items": []Fields{account}})
 		case r.Method == "GET" && r.URL.Path == path+"openai/accounts/17/quota":
 			success(Fields{"account_id": "secret-workspace", "user_id": "secret-owner",
@@ -314,5 +318,53 @@ func TestRoutingOnly(t *testing.T) {
 		if s.includes(bad, now) {
 			t.Fatal("included unavailable account")
 		}
+	}
+}
+
+func TestSubStatusSingleConsentLiteList(t *testing.T) {
+	f := controlSetup(t)
+	ctx := context.Background()
+	f.mode.Store("lite")
+	f.handle(ctx, Request{Action: "connect", Site: f.site, Platform: "sub", Root: f.root, Name: "Demo", Remember: true})
+	for i, off := range []bool{true, false} {
+		r := f.last.Rows[0]
+		if r.CanManage || r.CanRoute || r.StatusOnce == "" || r.OperationMark != "" {
+			t.Fatalf("no single consent available: %+v", r)
+		}
+		req := Request{Action: "accountStatus", Site: f.site, ID: r.ID, Target: &off, OperationMark: r.StatusOnce}
+		f.handle(ctx, req)
+		if f.last.Event != "failure" || int(f.writes.Load()) != i {
+			t.Fatal("missing consent accepted")
+		}
+		req.AuthorizeOnce = true
+		bad := req
+		bad.Action = "accountSchedule"
+		f.handle(ctx, bad)
+		if f.last.Event != "failure" || int(f.writes.Load()) != i {
+			t.Fatal("unexpected route authorization")
+		}
+		f.handle(ctx, req)
+		if f.last.Event != "snapshot" || f.last.Warning != "" || int(f.writes.Load()) != i+1 || f.disabled.Load() != off || f.last.Rows[0].Disabled != off || f.prefs.Sites[0].Manage || f.paused.Load() {
+			t.Fatal("unexpected write or authorization", f.last.Event, f.last.Warning, f.last.Message)
+		}
+		f.handle(ctx, req)
+		if int(f.writes.Load()) != i+1 || f.last.Event != "failure" {
+			t.Fatal("replayed request")
+		}
+		f.handle(ctx, Request{Action: "refresh", Site: f.site})
+	}
+}
+
+func TestProfileChoice(t *testing.T) {
+	home := t.TempDir()
+	if filepath.Base(supportDirectory(home)) != "QuotaPort" {
+		t.Fatal("wrong new profile")
+	}
+	prior := filepath.Join(home, "Library", "Application Support", "QuotaLens")
+	if err := os.MkdirAll(prior, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if supportDirectory(home) != prior {
+		t.Fatal("existing profile lost")
 	}
 }

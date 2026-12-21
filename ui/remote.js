@@ -15,15 +15,18 @@ function rowStatus(r){
 }
 function remoteControls(redraw,submit){
     let current=null,confirming=null,submitting=false;
+    const markFor=(r,route)=>!route&&r.statusOnce?r.statusOnce:r.operationMark;
     const reset=()=>{confirming=null;current=null};
     function view(r,site,busy,demo){
-        const route=r.canRoute&&typeof r.schedulable==='boolean',status=r.canManage;
+        const route=r.canRoute&&typeof r.schedulable==='boolean',status=r.canManage||!!r.statusOnce;
         const offline=r.offline||site?.missing||site?.error||cooldown(site||{});
-        const ready=!busy&&!submitting&&!offline&&!demo&&!!r.operationMark;
+        const ready=!busy&&!submitting&&!offline&&!demo&&!!(r.operationMark||r.statusOnce);
         current={r,site,ready,route,status};
-        if(confirming&&(confirming.mark!==r.operationMark||confirming.uid!==uid(r)||!ready||
+        if(confirming&&(confirming.mark!==markFor(r,confirming.route)||confirming.uid!==uid(r)||!ready||
             !(confirming.route?route:status)))confirming=null;
         if(demo)return '';
+        if(!route&&!status&&kindOf(r)==='sub')
+            return '<div class="creditHint">'+(offline?'站点离线或限流，请刷新后再试。':'账号状态异常或标识不完整，请先在 Sub2API 核对。')+'</div>';
         if(!route&&!status&&!site?.manage&&!site?.manageRoute)
             return '<div class="creditHint">远程管理已关闭，可在站点编辑中开启</div>';
         const verb=schedule=>schedule?(r.schedulable?'暂停调度':'开启调度'):(r.disabled?'启用账号':'停用账号');
@@ -38,11 +41,13 @@ function remoteControls(redraw,submit){
             const note=schedule?(r.disabled?'此账号仍处于停用状态。':'只修改调度开关，保留账号状态。'):
                 kindOf(r)==='cpa'?'将影响本站的请求分配。':
                 r.schedulable===false?'调度仍为已暂停状态。':r.schedulable===true?'保留当前的调度开关设置。':'只更改账号状态。';
+            const once=!schedule&&!!r.statusOnce;
+            const grant=once?'仅授权本次启停，需 accounts.status 权限。不更改站点设置。':'';
             const impact=!confirming.target?'限流、异常和有效期限制仍然生效。':'';
             html=`<div id="confirmRemote"><p id="confirmText">确认在「${esc(site.name)}」对「${esc(r.name)}」${verb(schedule)}？</p>
-            <div class="remoteHelp">${note}${impact}</div><div class="remoteActions">
+            <div class="remoteHelp">${grant}${note}${impact}</div><div class="remoteActions">
             <button type="button" id="dismissRemote">取消</button>
-            <button type="button" id="applyRemote" class="${confirming.target?'stopBtn':'enableBtn'}">确认${verb(schedule)}</button></div></div>`;
+            <button type="button" id="applyRemote" class="${confirming.target?'stopBtn':'enableBtn'}">${once?'授权本次并':'确认'}${verb(schedule)}</button></div></div>`;
         }
         return `<section id="remote">${html}<div id="remoteMsg" role="status">${esc(hint)}</div></section>`;
     }
@@ -54,7 +59,7 @@ function remoteControls(redraw,submit){
         const schedule=b.id==='changeSchedule';
         if(schedule||b.id==='changeStatus'){
             if(!(schedule?route:status))return;
-            confirming={uid:uid(r),route:schedule,mark:r.operationMark,target:schedule?r.schedulable:!r.disabled,until:sec()+90};
+            confirming={uid:uid(r),route:schedule,mark:markFor(r,schedule),target:schedule?r.schedulable:!r.disabled,until:sec()+90};
             redraw();
             $('confirmRemote')?.scrollIntoView({block:'nearest'});
             $('dismissRemote')?.focus({preventScroll:true});
@@ -63,7 +68,7 @@ function remoteControls(redraw,submit){
         if(b.id!=='applyRemote'||!confirming)return;
         const pending=confirming;
         confirming=null;
-        if(pending.mark!==r.operationMark||pending.uid!==uid(r)||pending.until<=sec()){
+        if(pending.mark!==markFor(r,pending.route)||pending.uid!==uid(r)||pending.until<=sec()){
             redraw();
             if($('remoteMsg'))$('remoteMsg').textContent='确认已失效，请重新操作';
             return;
@@ -71,7 +76,7 @@ function remoteControls(redraw,submit){
         submitting=true;
         b.disabled=true;
         submit({action:pending.route?'accountSchedule':'accountStatus',site:r.site,id:r.id,
-            operationMark:pending.mark,target:pending.target});
+            ...(r.statusOnce&&!pending.route?{authorizeOnce:true}:{}),operationMark:pending.mark,target:pending.target});
     });
     return {view,reset,finish(){if(submitting)reset();submitting=false}};
 }

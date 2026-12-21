@@ -16,7 +16,10 @@ import (
 // Sub2API keeps administrative status and the scheduling switch independent.
 // Never infer either write target from a temporary limit or the quota itself.
 func applySubState(r *Row, a Fields, now int64) {
-	r.BaseStatus = a.str("status")
+	r.BaseStatus = strings.ToLower(a.str("status"))
+	if r.BaseStatus == "disabled" {
+		r.BaseStatus = "inactive"
+	}
 	r.Status = r.BaseStatus
 	r.Disabled = r.Status == "disabled" || r.Status == "inactive" || a.flag("disabled")
 	r.ValidUntil = stamp(a.str("expires_at"))
@@ -29,8 +32,10 @@ func applySubState(r *Row, a Fields, now int64) {
 	if strings.EqualFold(a.str("platform"), "openai") && strings.EqualFold(a.str("type"), "oauth") &&
 		a.str("name") != "" && r.ID > 0 && r.ID < 1<<53 && !a.flag("is_shadow") && !a.flag("is_spark_shadow") &&
 		!a.obj("extra").flag("is_spark_shadow") && (a.str("parent_account_id") == "" || a.str("parent_account_id") == "0") {
-		r.accountRef = identity("sub-record", a.str("id"), a.str("name"), a.str("created_at"),
-			a.obj("credentials").str("email"), a.obj("extra").str("email"))
+		r.accountRef = identity("sub-record", a.str("id"), a.str("name"))
+		r.creationRef = optionalRef(a.str("created_at"))
+		r.credentialRef = optionalRef(a.obj("credentials").str("email"))
+		r.extraRef = optionalRef(a.obj("extra").str("email"))
 	}
 	limit := stamp(a.str("rate_limit_reset_at"))
 	cooldown := max(stamp(a.str("overload_until")), stamp(a.str("temp_unschedulable_until")))
@@ -86,9 +91,36 @@ func allowedControls(s Site, r Row) (bool, bool) {
 	return s.Manage, s.ManageRoute && r.Schedulable != nil
 }
 
+// Lite lists can omit fields present on detail reads. Never ignore changes
+// to fields which were previously available, even after a successful write.
+func optionalRef(value string) string {
+	if value == "" {
+		return ""
+	}
+	return identity("account-field", value)
+}
+func sameSubIdentity(old, fresh Row) bool {
+	return old.accountRef != "" && old.accountRef == fresh.accountRef &&
+		(old.creationRef == "" || old.creationRef == fresh.creationRef) &&
+		(old.credentialRef == "" || old.credentialRef == fresh.credentialRef) &&
+		(old.extraRef == "" || old.extraRef == fresh.extraRef)
+}
+
+// Consent covers only this account status on one site. No route or CPA writes.
+func oneTimeStatus(s Site, r Row) string {
+	if s.Manage || platform(s.Platform) != subPlatform || s.Disabled {
+		return ""
+	}
+	permitted := s
+	permitted.Manage = true
+	if ok, _ := allowedControls(permitted, r); !ok {
+		return ""
+	}
+	return identity("single-status", operationMark(s, r), r.Sample, r.statusNonce)
+}
 func operationMark(s Site, r Row) string {
 	return identity("controls", s.ID, s.Name, s.Root, platform(s.Platform), s.Manage, s.ManageRoute, r.ID, r.Name,
-		r.accountRef, r.BaseStatus, r.Disabled, r.Schedulable, r.ValidUntil, r.remote.index, r.remote.name, r.remote.workspace)
+		r.accountRef, r.creationRef, r.credentialRef, r.extraRef, r.BaseStatus, r.Disabled, r.Schedulable, r.ValidUntil, r.remote.index, r.remote.name, r.remote.workspace)
 }
 
 func controlState(r Row, route bool) bool {
@@ -143,7 +175,7 @@ func (api *API) inspectAccount(ctx context.Context, prev Row, cpa bool) (Row, Fi
 		return Row{}, nil, err
 	}
 	applySubState(&r, a, time.Now().Unix())
-	if a.str("id") != id || r.accountRef == "" || prev.accountRef != r.accountRef ||
+	if a.str("id") != id || r.accountRef == "" || !sameSubIdentity(prev, r) ||
 		(r.BaseStatus != "active" && r.BaseStatus != "inactive") || r.Disabled != (r.BaseStatus == "inactive") {
 		return Row{}, nil, changed
 	}
@@ -189,7 +221,16 @@ func (c *Controller) changeAccount(ctx context.Context, s Site, req Request) {
 	row := x.rows[pos]
 	route, off := req.Action == "accountSchedule", *req.Target
 	manage, schedule := allowedControls(s, row)
-	if route && !schedule || !route && !manage || req.OperationMark != operationMark(s, row) || controlState(row, route) == off {
+	expected := operationMark(s, row)
+	if req.AuthorizeOnce {
+		if route || req.Action != "accountStatus" {
+			c.fail("单次授权仅用于账号启停")
+			return
+		}
+		expected = oneTimeStatus(s, row)
+		manage = expected != ""
+	}
+	if route && !schedule || !route && !manage || req.OperationMark != expected || controlState(row, route) == off {
 		c.fail("账号、状态或站点授权已变化，请重新确认")
 		return
 	}
@@ -207,7 +248,14 @@ func (c *Controller) changeAccount(ctx context.Context, s Site, req Request) {
 	defer api.http.CloseIdleConnections()
 	cpa := s.Platform == cpaPlatform
 	before, _, err := api.inspectAccount(ctx, row, cpa)
-	if err != nil || ctx.Err() != nil || operationMark(s, before) != req.OperationMark {
+	// inspectAccount already matched every identity field on the list row.
+	// The detail endpoint can include additional identity fields.
+	comparable := before
+	if !route && !cpa && row.Schedulable == nil {
+		comparable.Schedulable = nil
+	}
+	comparable.creationRef, comparable.credentialRef, comparable.extraRef = row.creationRef, row.credentialRef, row.extraRef
+	if err != nil || ctx.Err() != nil || operationMark(s, comparable) != operationMark(s, row) {
 		if api.limited.Load() {
 			x.backoff(c.prefs.Minutes)
 			c.snapshot("snapshot", "accountStatus", errLimited.Error())
@@ -287,6 +335,7 @@ func (c *Controller) changeAccount(ctx context.Context, s Site, req Request) {
 			}
 		}
 		after.OperationNote = op + " · " + record.Note
+		after.statusNonce = rand.Text()
 		x.rows[pos] = after
 	}
 	if api.limited.Load() {

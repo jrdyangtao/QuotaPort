@@ -107,7 +107,7 @@ function renderRows(){
         return direction*(order==='name'?x.localeCompare(y,'zh-Hans-CN',{numeric:true}):x-y);
     });
     $('count').textContent=list.length===rows.length?rows.length:list.length+' / '+rows.length;
-    const canChange=r=>r.canManage&&r.operationMark&&!r.offline&&!demo&&!cooldown(station(r.site)||{});
+    const canChange=r=>(r.canManage&&r.operationMark||r.statusOnce)&&!r.offline&&!demo&&!cooldown(station(r.site)||{});
     $('accounts').classList.toggle('management',rows.some(canChange));
     const row=r=>`<button class="grid row ${r.offline?'offline':''}" data-id="${esc(uid(r))}">${account(r)}${meter(r,'five')}${meter(r,'week')}${billing(r)}${cardCell(r)}${canChange(r)?`<span class="rowAction" data-remote>${r.disabled?'启用':'停用'}</span>`:icon('chev')}</button>`;
     const key=mode==='all'&&!q?'':JSON.stringify([mode,q]);
@@ -249,7 +249,7 @@ function platformFields(){
     $('root').placeholder=cpa?'https://cpa.example.com:8317':'https://sub2api.example.com:8443';
     $('key').placeholder=editing&&!$('key').required?'地址未变时，留空沿用当前密钥':cpa?'请输入 CPA Management Key':'粘贴受限管理密钥';
     $('routeLabel').hidden=cpa;
-    $('manageHint').textContent=cpa?'启停会影响本站的模型调用。每次操作都需要确认。':'启停和调度分别授权，均需 accounts.status。修改一个开关会保留另一个开关的设置。';
+    $('manageHint').textContent=cpa?'启停会影响本站的模型调用。每次操作都需要确认。':'需 accounts.status 权限。未勾选启停时，可在账号详情单次授权。调度开关单独授权。';
     $('allowCardsHint').textContent=cpa?'每次需单独确认。用卡后会尝试恢复该账号的调度。此权限与远程启停独立。':'密钥需额外授予 openai.quota.reset。请关闭站点自动用卡，避免重复消耗。';
     $('mirrorBox').hidden=cpa||$('mirror').options.length<=1;
 }

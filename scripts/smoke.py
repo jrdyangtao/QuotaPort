@@ -9,7 +9,7 @@ import time
 
 def smoke(app):
     with tempfile.TemporaryDirectory() as home:
-        prefs = Path(home, "Library/Application Support/QuotaLens")
+        prefs = Path(home, "Library/Application Support/QuotaPort")
         prefs.mkdir(parents=True)
         verify = os.getenv("VERIFY_FEED") == "1"
         config = prefs / "updates.json"

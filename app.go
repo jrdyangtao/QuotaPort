@@ -15,6 +15,7 @@ import (
 )
 
 type Request struct {
+	AuthorizeOnce bool   `json:"authorizeOnce,omitempty"`
 	ManageRoute   bool   `json:"manageRoute"`
 	OperationMark string `json:"operationMark"`
 	AllowCards    bool   `json:"allowCards"`
@@ -525,4 +526,19 @@ func (c *Controller) refresh(ctx context.Context, scope string) {
 		reason = "single"
 	}
 	c.snapshot("snapshot", reason, warning)
+}
+
+// Fresh installs use the product name. Reuse an existing profile in place
+// so a self-update cannot lose credentials, settings or the usage index.
+func supportDirectory(home string) string {
+	dir := filepath.Join(home, "Library", "Application Support")
+	primary := filepath.Join(dir, "QuotaPort")
+	if _, err := os.Lstat(primary); !os.IsNotExist(err) {
+		return primary
+	}
+	prior := filepath.Join(dir, "QuotaLens")
+	if st, err := os.Lstat(prior); err == nil && st.IsDir() {
+		return prior
+	}
+	return primary
 }

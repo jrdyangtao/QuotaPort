@@ -1,9 +1,8 @@
 name: Test installed update
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/upgrade.yml', 'scripts/upgrade_test.py']
+  release:
+    types: [published]
 permissions:
   contents: read
 jobs:

@@ -86,14 +86,17 @@ type Cards struct {
 	Cached bool    `json:"cached"`
 }
 type Row struct {
-	Limited       bool   `json:"limited,omitempty"`
-	BaseStatus    string `json:"baseStatus,omitempty"`
-	Schedulable   *bool  `json:"schedulable,omitempty"`
-	ValidUntil    int64  `json:"validUntil,omitempty"`
-	CanRoute      bool   `json:"canRoute,omitempty"`
-	OperationNote string `json:"operationNote,omitempty"`
-	OperationMark string `json:"operationMark,omitempty"`
-	accountRef    string
+	Limited                              bool   `json:"limited,omitempty"`
+	BaseStatus                           string `json:"baseStatus,omitempty"`
+	Schedulable                          *bool  `json:"schedulable,omitempty"`
+	ValidUntil                           int64  `json:"validUntil,omitempty"`
+	CanRoute                             bool   `json:"canRoute,omitempty"`
+	OperationNote                        string `json:"operationNote,omitempty"`
+	OperationMark                        string `json:"operationMark,omitempty"`
+	accountRef                           string
+	statusNonce                          string
+	creationRef, credentialRef, extraRef string
+	StatusOnce                           string `json:"statusOnce,omitempty"`
 
 	CardMark  string `json:"cardMark,omitempty"`
 	CardBlock string `json:"cardBlock,omitempty"`
@@ -285,7 +288,7 @@ func (api *API) subRequest(ctx context.Context, method, path string, body io.Rea
 	}
 	req.Header.Set("X-API-Key", api.key)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "QuotaPort/2.0.0")
+	req.Header.Set("User-Agent", "QuotaPort/1.0.0")
 	resp, e := api.http.Do(req)
 	if e != nil {
 		if ctx.Err() != nil {

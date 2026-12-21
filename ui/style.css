@@ -232,3 +232,5 @@ input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}se
 #upOffer button{height:31px;font-size:12px}
 .upLinks{margin-top:15px;border-top:1px solid var(--line);padding-top:9px}
 .upLinks button{padding:0 3px;font-size:12px;color:var(--blue);border:0}
+
+#aiOrigin{margin:0 0 12px;font-weight:550;color:var(--ink)}

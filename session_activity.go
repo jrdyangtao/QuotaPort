@@ -39,6 +39,7 @@ type sessionState struct {
 	pending       map[string]bool
 	boundary      int64
 	skipCommand   bool
+	autoReview    bool
 }
 type activityLine struct {
 	Type, Timestamp, SessionID, Cwd, Subtype, Effort, PerTurnEffort string
@@ -46,12 +47,14 @@ type activityLine struct {
 	CustomTitle                                                     string `json:"customTitle"`
 	AITitle                                                         string `json:"aiTitle"`
 	Payload                                                         struct {
-		ID, Type, Cwd, Name, Model, Effort string
-		Arguments, Input                   json.RawMessage
-		ReasoningEffort                    string `json:"reasoning_effort"`
-		Turn                               string `json:"turn_id"`
-		Call                               string `json:"call_id"`
-		Info                               *struct {
+		ID, Type, Cwd, Name, Model, Effort, Originator string
+		AgentRole                                      string          `json:"agent_role"`
+		Source                                         json.RawMessage `json:"source"`
+		Arguments, Input                               json.RawMessage
+		ReasoningEffort                                string `json:"reasoning_effort"`
+		Turn                                           string `json:"turn_id"`
+		Call                                           string `json:"call_id"`
+		Info                                           *struct {
 			Last   *tokenCounts `json:"last_token_usage"`
 			Window int64        `json:"model_context_window"`
 			Model  string
@@ -68,6 +71,45 @@ type activityLine struct {
 			Window int64 `json:"context_window"`
 		}
 	}
+}
+
+// These transient Codex reviewers have their own token records. Suppress
+// only their activity, never their usage or an ordinary parent conversation.
+func temporaryReviewer(name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if i := strings.LastIndexByte(name, '/'); i >= 0 {
+		name = name[i+1:]
+	}
+	name = strings.ReplaceAll(name, "_", "-")
+	for _, prefix := range []string{"codex-auto-view", "codex-auto-review"} {
+		if name == prefix || strings.HasPrefix(name, prefix+"-") || strings.HasPrefix(name, prefix+":") {
+			return true
+		}
+	}
+	return false
+}
+func reviewerSource(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var source string
+	if json.Unmarshal(raw, &source) == nil {
+		return temporaryReviewer(source)
+	}
+	var data struct {
+		Subagent json.RawMessage `json:"subagent"`
+	}
+	if json.Unmarshal(raw, &data) != nil || len(data.Subagent) == 0 {
+		return false
+	}
+	if json.Unmarshal(data.Subagent, &source) == nil {
+		return source == "review" || temporaryReviewer(source)
+	}
+	var sub struct {
+		Review json.RawMessage `json:"review"`
+		Other  string          `json:"other"`
+	}
+	return json.Unmarshal(data.Subagent, &sub) == nil && (len(sub.Review) > 0 && string(sub.Review) != "null" || temporaryReviewer(sub.Other))
 }
 
 func activityEffort(s string) string {
@@ -147,6 +189,7 @@ func (s *sessionState) consume(raw []byte, roots rootCache, titles bool) {
 				*s = sessionState{sessionItem: sessionItem{ID: id, Tool: "Codex"}}
 			}
 		}
+		s.autoReview = temporaryReviewer(p.Originator) || temporaryReviewer(p.AgentRole) || temporaryReviewer(p.Name) || temporaryReviewer(p.Model) || reviewerSource(p.Source)
 		s.countLine(raw, roots)
 		if p.Cwd != "" {
 			s.project = roots.root(p.Cwd)
@@ -192,7 +235,9 @@ func (s *sessionState) consume(raw []byte, roots rootCache, titles bool) {
 			if s.State == "" || p.Turn != "" && s.turn != p.Turn {
 				s.begin(ts, p.Turn)
 			}
-			s.Model = modelName(p.Model)
+			if p.Model != "" {
+				s.Model = modelName(p.Model)
+			}
 			s.Effort = activityEffort(p.Effort)
 			if s.Effort == "" {
 				s.Effort = activityEffort(p.ReasoningEffort)
@@ -621,6 +666,9 @@ func (t *sessionTracker) poll(u *usageIndex, now time.Time) sessionFeed {
 		}
 		if v.Tool == "Codex" {
 			v.Title = t.title(id)
+		}
+		if v.Tool == "Codex" && (file.autoReview || temporaryReviewer(v.Model) || temporaryReviewer(v.Title)) {
+			continue
 		}
 		if !u.config.SessionTitles {
 			v.Title = ""

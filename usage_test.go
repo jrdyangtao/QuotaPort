@@ -197,7 +197,7 @@ func TestUsageResetAndMenu(t *testing.T) {
 // Exercise the actual bridge payload with the browser tests, using only
 // synthetic sessions. No paths in the real home directory are inspected.
 func TestUsageDocumentFixture(t *testing.T) {
-	path := os.Getenv("QUOTALENS_UI_FIXTURE")
+	path := os.Getenv("QUOTAPORT_UI_FIXTURE")
 	if path == "" {
 		t.Skip("run scripts/usage_test.py")
 	}

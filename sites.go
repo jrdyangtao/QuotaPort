@@ -139,6 +139,7 @@ func (c *Controller) snapshot(event, reason, warning string) {
 			r.Platform = platform(s.Platform)
 			if status.Error == "" {
 				r.CanManage, r.CanRoute = allowedControls(s, r)
+				r.StatusOnce = oneTimeStatus(s, r)
 				if r.CanManage || r.CanRoute {
 					r.OperationMark = operationMark(s, r)
 				}

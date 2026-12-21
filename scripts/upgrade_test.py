@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix="test-upgrade-", dir=root) as temp:
     finally:
         run("hdiutil", "detach", mount)
     expected = digest(exe)
-    version = dict(version="1.99.0", build=metadata["build"] - 1)
+    version = dict(version="2.0.0" if metadata["build"]==20 else "0.9.0", build=metadata["build"] - 1)
     info = plistlib.loads(plist.read_bytes())
     info.update(CFBundleVersion=str(version["build"]), CFBundleShortVersionString=version["version"])
     plist.write_bytes(plistlib.dumps(info))
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix="test-upgrade-", dir=root) as temp:
     run("codesign", "--force", "--sign", "-", "--timestamp=none", app)
     run("codesign", "--verify", "--strict", "--deep", app)
     home = base / "home"
-    support = home / "Library/Application Support/QuotaLens"
+    support = home / "Library/Application Support/QuotaPort"
     support.mkdir(parents=True)
     prefs = support / "updates.json"
     prefs.write_text(json.dumps({"options": dict(startup=True, hours=0, download=True, onQuit=True)}))

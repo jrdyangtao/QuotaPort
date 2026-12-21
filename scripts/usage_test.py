@@ -11,7 +11,7 @@ from ui_documents import document
 with tempfile.TemporaryDirectory() as tmp:
     target = Path(tmp) / "sample.json"
     subprocess.run(["go", "test", "-count=1", "-run", "^TestUsageDocumentFixture$", "."],
-                   env=dict(os.environ, QUOTALENS_UI_FIXTURE=str(target)), check=True)
+                   env=dict(os.environ, QUOTAPORT_UI_FIXTURE=str(target)), check=True)
     sample = json.loads(target.read_text())
 
 with sync_playwright() as pw:
