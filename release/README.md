@@ -28,3 +28,7 @@ SPARKLE_PRIVATE_KEY="$(cat "$SIGNING_SEED_FILE")" downloads/sign-feed "$tag"
 签名器会核对标签和公钥，对 DMG 及 Sparkle 2.11 更新清单分别签名，再验证结果。仅发布 `QuotaPort-arm64.pkg`、`QuotaPort-arm64.dmg`、`appcast.xml` 和 `SHA256SUMS`，保持文件名不变。PKG 用于手动安装，DMG 用于应用内更新。两者均未使用 Apple Developer ID 签名。
 
 发布后检查真实下载链接，并在「关于与更新」中验证检查结果。发布标签和自动更新均不能替代 Apple 公证。
+
+### 由 Actions 上传离线签名的文件
+
+使用 main 分支的 Check QuotaPort 工作流产物完成离线签名后，可先创建空白草稿，将发布目标指定为该次构建的完整提交 SHA。把签好的 `appcast.xml` 和 `SHA256SUMS` 放入 `.github/offline/`，把构建编号写到同目录的 `run-id`。提交至 main 会触发 Stage offline-signed release，核对工作流、提交、哈希和签名，再将四个文件附加到草稿。检查无误后手动发布。整个流程不需要将签名私钥发到 GitHub。

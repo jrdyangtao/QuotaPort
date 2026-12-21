@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>QuotaPort</title>
+    <sparkle:bundleIdentifier>com.gitlab.yangtao2.quotalens</sparkle:bundleIdentifier>
+    <item>
+      <title>QuotaPort 2.0.0</title>
+      <pubDate>Mon, 21 Dec 2026 14:41:09 +0000</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>2.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">QuotaLens 更名为 QuotaPort，换上灯塔图标。菜单栏的 Q 环显示当前范围内账号的 5h 平均剩余额度。&#xA;&#xA;新增「设置 → 关于与更新」，可检查 GitHub 新版本、查看更新说明、后台下载，也可选择退出时自动安装。更新清单和镜像都需通过 Ed25519 签名验证。&#xA;&#xA;保留多站点、账号启停、重置卡、预警、Token 历史和 Orca 关联。&#xA;&#xA;适用于 Apple Silicon 和 macOS 13 及以上。首次从 QuotaLens 升级，请完全退出旧版，将旧版应用移出「应用程序」，再安装 QuotaPort-arm64.pkg。保留原来的应用支持目录。此版本为本地临时签名，未经 Apple 公证。</description>
+      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v2.0.0/QuotaPort-arm64.dmg" length="5419282" type="application/octet-stream" sparkle:edSignature="J9MxQ0fzpdHA0qjvYofkxgad2SYq1q47V0FqHZrE47BdYcs0w09SYGOk0bPhp3VvrC5CM3W4PMdsPKCCnl0ECg=="/>
+    </item>
+  </channel>
+</rss>
+<!-- sparkle-signatures:
+edSignature: VgXvi7vQ+FVtuoJzxOTm4rf05oS2YRw/S0z6c6P+qVYxJFPcVGEEwGN/eEpLTVzOi7x0Ixr1AXaPPTkxq0XsAQ==
+length: 1615
+-->

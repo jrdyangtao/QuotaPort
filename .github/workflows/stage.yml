@@ -1,0 +1,54 @@
+name: Stage offline-signed release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/offline/run-id']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify build origin and draft
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(cat .github/offline/run-id)
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          version=$(jq -r .version release/version.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+          jq -e '.event == "push" and .path == ".github/workflows/test.yml" and .head_branch == "main" and .conclusion == "success"' <<< "$result"
+          source=$(jq -r .head_sha <<< "$result")
+          gh release view "v$version" --json isDraft,targetCommitish,assets | \
+            jq -e --arg sha "$source" '.isDraft and .targetCommitish == $sha and (.assets | length) == 0'
+          echo "run=$run_id" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: QuotaPort-arm64
+          path: downloads
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify fingerprints and signatures
+        run: |
+          cp .github/offline/{appcast.xml,SHA256SUMS} downloads/
+          (cd downloads && sha256sum --check --strict SHA256SUMS)
+          go run ./cmd/verify
+      - name: Attach verified assets to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          gh release upload "$TAG" downloads/QuotaPort-arm64.pkg downloads/QuotaPort-arm64.dmg \
+            downloads/appcast.xml downloads/SHA256SUMS
