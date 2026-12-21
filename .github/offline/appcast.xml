@@ -4,17 +4,17 @@
     <title>QuotaPort</title>
     <sparkle:bundleIdentifier>com.gitlab.yangtao2.quotalens</sparkle:bundleIdentifier>
     <item>
-      <title>QuotaPort 1.0.0</title>
-      <pubDate>Mon, 21 Dec 2026 23:22:38 +0000</pubDate>
-      <sparkle:version>20</sparkle:version>
-      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <title>QuotaPort 1.0.1</title>
+      <pubDate>Mon, 21 Dec 2026 23:50:21 +0000</pubDate>
+      <sparkle:version>21</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text">本项目全部由 AI 生成。&#xA;&#xA;QuotaPort 1.0.0 是一款适用于 Apple Silicon Mac 的菜单栏应用，支持 macOS 13 及以上系统。&#xA;&#xA;- 按站点查看 Sub2API 和 CLIProxyAPI 的账号、5h 和 7d 额度、续期时间、重置卡与提醒。&#xA;- 从菜单栏或主界面直接启用、停用 Sub2API 账号。支持仅本次授权，操作后回读确认。管理密钥需要 accounts.status 权限。&#xA;- 查看今日与历史 Token 用量、项目、Orca 聊天及当前会话。临时自动审查任务不计入当前会话，实际消耗仍计入历史用量。&#xA;- 可在应用内检查更新、后台下载并验证签名，按需选择退出时自动安装。&#xA;&#xA;首次安装请下载 QuotaPort-arm64.pkg。本版本采用临时签名，未经 Apple 公证。</description>
-      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v1.0.0/QuotaPort-arm64.dmg" length="5426247" type="application/octet-stream" sparkle:edSignature="zcaEHJ2+VGvbmjTPqC97ztF88mlkxtmzcJiNJI58ZP2+jeNBzc7GngWCWIM/Y/yY+zaJrfkf9R10Kp6X5YG1Bw=="/>
+      <description sparkle:format="plain-text">本项目全部由 AI 生成。&#xA;&#xA;QuotaPort 1.0.1&#xA;&#xA;- 在菜单栏和主界面，悬停站点旁的橙色警告可查看涉及的账号及原因。&#xA;- 账号行直接显示简短原因。展开账号即可查看全部原因和具体时间，包括续期、订阅到期、重试时间、额度读数及重置卡提醒。&#xA;- 「需关注」的计数、筛选和原因使用同一套规则。一个账号有多项提醒也只计一次。&#xA;&#xA;已安装的用户可在「设置 → 关于与更新」内升级。首次安装请下载 QuotaPort-arm64.pkg，适用于 Apple Silicon、macOS 13 及以上。本版本采用临时签名，未经 Apple 公证。</description>
+      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v1.0.1/QuotaPort-arm64.dmg" length="5426846" type="application/octet-stream" sparkle:edSignature="8+1+R0fzfn0lvGPAnsYB+RZrqPXnUpZN+ziFHLsyAEPiQFEiKLtZA1aX4i8LhDRJq2nU73hcAeh1tvBZlSn7BQ=="/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 9+JdbHL5F5KtDiKjjsvASe7p02FoeAdJ0m9omHYBF0rZ7X580gB/G7fYFGNDldQRwlDEUycdNhd3cyTkD434BA==
-length: 1714
+edSignature: qN4K1VGmlALkms/TvptBj2zB4lGp9fAi64qxddXpCTdNDnmbasjxX3e1YmSIjLQQxVAASpdBpzcRTmW9S7tnBg==
+length: 1584
 -->
