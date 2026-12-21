@@ -1,0 +1,182 @@
+
+:root{--paper:white;--wash:#f6f8fb;--trackUsage:#e8eef4;--hover:#f0f8f7}
+@media(prefers-color-scheme:dark){:root{--paper:#21272f;--wash:#29313a;--trackUsage:#34404f;--hover:#253837}}
+#pages{margin:0 7px;background:none;gap:3px}
+#pages button{height:35px;font-size:13px;padding-inline:11px}
+#pages .on{background:#12958115;box-shadow:none;color:var(--teal)}
+#pages button:hover{color:var(--teal)}
+header #connection{margin-left:0;padding-left:11px}
+header #scope{margin-left:0}
+header #updated{flex:0 1 auto;min-width:0}
+.usingTokens header :is(#scope,#statistics,#connection,#updated,#sync){display:none!important}
+#localStatus{font-size:12px;color:var(--muted);white-space:nowrap}
+#usagePage{height:calc(100vh - 68px);overflow:auto;padding:18px var(--pad) 26px;max-width:1720px;margin:auto;font-size:13px}
+#usageToolbar,.uHead,.uFacts,.projectTitle,.uLegend,.datePair{display:flex;align-items:center;gap:9px}
+#usageToolbar{margin-bottom:16px;flex-wrap:wrap}
+#usageToolbar h1{font-size:20px}
+#usageToolbar select{max-width:155px;font-size:12px;height:33px}
+#usageToolbar #uRange{max-width:110px}
+#usageToolbar nav button{font-size:13px;padding-inline:14px}
+#usageToolbar .on,.uCard nav .on{color:var(--teal)}
+#usageToolbar .datePair{flex-basis:100%;color:var(--muted)}
+.datePair input{height:32px;padding:0 10px}
+#usageNotice{border:1px solid var(--line);padding:10px 14px;color:var(--warn);border-radius:8px;margin-bottom:12px;background:var(--paper)}
+#usageBody{display:flex;flex-direction:column;gap:15px}
+.uCard{background:var(--paper);border:1px solid var(--line);border-radius:14px;min-width:0;padding:17px 20px;box-shadow:0 2px 6px #14345703}
+.uHead{justify-content:space-between;min-height:26px;gap:12px}
+.uHead h2,.projectTitle h2{font-size:15px}
+.uHead h2 small{font-size:12px}
+.metrics{display:grid;grid-template-columns:1.12fr 1fr 1fr 1.08fr;gap:14px}
+.metric{position:relative;overflow:hidden;padding:16px 19px}
+.metric h3{font-size:13px}
+.metric h3:before{content:"";display:inline-block;width:4px;height:13px;border-radius:5px;background:var(--accent)}
+.metric strong{display:block;margin:6px 0 2px;letter-spacing:-.65px;font-size:clamp(21px,2.35vw,35px);line-height:1.35;white-space:nowrap}
+.metric:first-child strong{color:var(--teal)}
+.metric small{display:block;font-size:12px}
+.uFacts{font-size:12px;color:var(--muted);margin:-2px 2px 0;gap:0;flex-wrap:wrap}
+.uFacts span+span:before{content:"";display:inline-block;vertical-align:-1px;height:10px;border-left:1px solid #adb9c770;margin:0 16px}
+.uSplit{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(285px,1fr);gap:15px}
+.uDot{width:8px;height:8px;margin-right:7px;border-radius:3px}
+.uChart{display:flex;flex-direction:column;min-height:251px}
+.chartWrap{flex:1;display:flex;gap:13px;margin:19px 7px 24px 0;min-height:146px}
+.yLabels{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:11px;min-width:44px;color:var(--muted);margin:-8px 0}
+.plot{display:flex;align-items:stretch;flex:1;background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 25%);box-shadow:0 1px var(--line)}
+.uBar{flex:1 1 0;position:relative;flex-direction:column;justify-content:end;gap:0;height:100%;padding:0;min-width:0;border:0;border-radius:0;background:transparent;cursor:default}
+.uBar:hover{background:#6a7c9212}
+.uBar:hover::after,.plot:not(:hover) .uBar:focus-visible::after{content:attr(data-tip);position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;white-space:pre;line-height:1.6;font-size:11px;font-weight:500;border-radius:7px;padding:5px 9px;color:white;background:#183d43;box-shadow:0 2px 8px #12374124}
+.plot .uBar[data-align=left]::after{left:0;transform:none}
+.plot .uBar[data-align=right]::after{left:auto;right:0;transform:none}
+.uBar[data-point]{cursor:pointer}
+.uBar b{width:72%;max-width:40px;background:var(--teal)}
+.uBar b:first-child{border-radius:4px 4px 0 0}
+.uBar span{position:absolute;top:calc(100% + 9px);font-size:10px;color:var(--muted)}
+.uRank{display:flex;flex-direction:column;padding-bottom:12px}
+.uRank .uHead{margin-bottom:6px}
+.uRank button{display:grid;grid-template-columns:minmax(0,1fr) auto 50px;gap:3px 9px;text-align:left;border:0;padding:6px 0 5px;height:auto;border-radius:4px}
+.uRank b,.uTable b{font-weight:600}
+.uRank small{text-align:right}
+.rankTrack,.share{grid-column:1/-1;display:flex;background:var(--trackUsage);height:4px;border-radius:4px}
+.rankTrack i,.share i{height:100%;border-radius:4px}
+.uTable{padding:0;overflow:hidden}
+.uTable .uHead{padding:14px 20px}
+.uTable table{width:100%;border-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.uTable th,.uTable td{text-align:right;font-weight:400;padding:11px 16px;border-top:1px solid var(--line)}
+.uTable th{font-size:12px;background:var(--wash);color:var(--muted);padding-block:9px}
+.uTable tr>:first-child{text-align:left;padding-left:20px}
+.uTable tr>:last-child{padding-right:20px}
+.uTable tbody tr:hover{background:var(--hover)}
+.uTable :is(td,th) button{height:auto;border:0;background:transparent;padding:0;max-width:23vw;font-size:inherit;justify-content:start;text-align:left}
+.uTable :is(td,th) button:hover,.uTable td button[data-edit]{color:var(--teal)}
+.uTable :is(td,th) .uDot{margin:0 2px 0 0}
+.uTable>button{display:flex;margin:9px auto 15px}
+.projs td small.truncate{display:block;font-size:11px;margin-top:2px;max-width:20vw;direction:ltr;text-align:left}
+.projs .share{width:82px;height:3px;margin:6px 0 0 auto}
+.projectTitle{gap:14px}.projectTitle div:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.uBlank,.uTable td.uBlank{display:block;color:var(--muted);text-align:center;padding:34px 0}
+.uBlank p{margin:10px 0 18px}.uTable td.uBlank{display:table-cell}
+.uFoot{text-align:center;margin:3px 0}
+.heatGrid{display:grid;grid-template-columns:30px repeat(var(--cols),1fr);grid-template-rows:20px repeat(7,clamp(11px,1.2vw,19px));gap:4px;margin-top:9px}
+.heatGrid span{color:var(--muted);font-size:11px;white-space:nowrap;align-self:center}
+.heatCell,.uLegend i{border-radius:3px;height:100%;border:0;padding:0;min-width:0}
+.heatCell{outline-offset:1px}
+.lv0{background:var(--trackUsage)}.lv1{background:#9cdecc}.lv2{background:#51c5ab}.lv3{background:#159a84}.lv4{background:#096657}
+.heatCell:hover:not(:disabled),.heatCell.picked{outline:2px solid var(--blue);background:var(--blue)}
+.heatCell:disabled{opacity:.28}
+.uLegend{margin-top:12px;font-size:11px;color:var(--muted);gap:5px}.uLegend i{width:12px;height:12px}
+.dayTitle h2{flex:1}.dayBreak{grid-template-columns:1fr 1fr}
+#usageDialog{width:560px;padding:24px 26px}
+#usageDialog h1{font-size:20px;margin-bottom:14px}
+#usageDialog #uTabs button{flex:1;font-size:13px;height:30px}
+#usageDialog label{font-size:13px}
+#usageDialog .line label{flex:none}
+#usageDialog .sourceList{padding:16px;background:var(--wash);border-radius:10px}
+.sourceList label{display:flex;align-items:center;gap:7px;font-weight:550}
+.sourceList small{margin:4px 0 14px 22px}.sourceList small:last-child{margin-bottom:0}
+#uPaths{display:block;font:13px/1.5 ui-monospace,monospace;background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-top:8px;resize:vertical;color:inherit;padding:9px;width:100%}
+#pMerge,#modelPricing{display:block;width:100%;margin-top:7px}
+#pColor{height:30px;width:65px}
+.priceFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0 10px}
+.priceFields :is(input,select){width:100%;height:33px;padding:0 6px;margin-top:5px}
+#priceState{color:var(--muted)}
+#usageForm #uProblem{color:var(--red)}
+@media(max-width:1230px){header #connection{display:none}#pages button{padding:0 9px}#pages{margin:0}#usageToolbar select{max-width:125px}}
+@media(max-width:1050px){header #sync span{display:none}#sync{padding:0;width:34px}#pages button{padding:0 7px;font-size:12px}header b{font-size:18px}header #updated{max-width:16vw}.metric{padding:14px}.metric small{font-size:11px}#usageToolbar nav button{padding-inline:9px}.uTable td,.uTable th{padding-inline:10px}.uBar span{font-size:9px}.uChart{padding-inline:14px}}
+
+
+#usagePrefs svg{display:none}
+#usagePrefs{height:34px;color:var(--teal)}
+#usagePage .uHead.dayTitle{scroll-margin-top:12px}
+#usagePage .dayBreak .uRank{height:auto}
+#uForm label,#pEdit label{overflow-wrap:anywhere}
+#usagePage button[data-kind] span.truncate{min-width:0}
+#usagePage .uTable td b,#usagePage .uTable td{font-variant-numeric:tabular-nums}
+@media(max-width:980px){#usageToolbar{gap:6px}#usageToolbar select{max-width:111px}}
+
+#mainLiveBadge{min-width:17px;font-size:11px;line-height:17px;padding:0 4px;border-radius:9px;background:#128674;color:white}
+#mainLiveBadge.awaiting{background:#b36a17}
+#liveSessions{border:1px solid var(--line);border-radius:13px;margin:0 0 14px;background:var(--paper);overflow:hidden}
+.liveTitle,.sessionOptions label,.turnState,.contextMeter{display:flex;align-items:center;gap:6px}
+.liveTitle{min-height:47px;gap:13px;padding:8px 18px}
+.liveTitle h2{font-size:14px}
+.liveTitle>span{color:var(--teal);font-size:12px}
+.liveTitle button{height:27px;border:0;background:var(--wash);font-size:12px;color:var(--muted)}
+.sessionRows{max-height:246px;overflow:auto}
+.activeRow{display:grid;grid-template-columns:81px minmax(160px,1.4fr) minmax(140px,1.15fr) 106px 110px 119px 18px;align-items:center;gap:9px;text-align:left;padding:9px 18px;width:100%;border-radius:0;border:0;border-top:1px solid var(--line);height:auto}
+.activeRow:hover{background:var(--hover)}
+.activeRow>span{min-width:0}
+.turnState{font-size:12px;color:var(--teal)}
+.turnState i{background:currentColor;box-shadow:0 0 0 3px #12958112;margin-left:3px}
+.activeRow.waiting .turnState{color:var(--warn)}
+.activeRow.recent .turnState,.turnWhen,.turnContext,.activeRow>svg{color:var(--muted)}
+.turnName b,.turnName small,.turnModel{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.turnName small{font-size:11px;margin-top:3px}
+.turnModel{font-size:12px}
+.turnContext,.turnWhen,.activeRow strong{text-align:right;font-variant-numeric:tabular-nums}
+.turnWhen,.turnContext{font-size:12px}
+.activeRow strong,.turnName b{font-weight:600}
+.contextMeter{justify-content:end;gap:7px}
+.contextMeter>span{width:56px;height:5px;border-radius:4px;overflow:hidden;background:var(--trackUsage)}
+.contextMeter i{display:block;height:100%;border-radius:4px;background:var(--teal)}
+.sessionOptions{border-block:1px solid var(--line);padding:11px 0;margin-bottom:15px;display:flex;flex-wrap:wrap;column-gap:23px}
+#usageDialog .sessionOptions small{margin-top:6px}
+@media(max-width:1050px){.activeRow{grid-template-columns:74px minmax(129px,1.2fr) minmax(126px,1fr) 86px 94px 102px 17px;padding-inline:13px}.contextMeter>span{width:42px}.liveTitle small{font-size:11px}}
+
+
+.activeRow .turnProgress{grid-column:2/-2;display:flex;gap:14px;align-items:center;color:var(--muted);font-size:12px;line-height:17px;margin-top:-2px}
+.activeRow .activity{flex:1;color:var(--teal);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.activeRow .attention .activity{color:var(--warn)}
+.activeRow .turnMetrics{font-weight:400;font-variant-numeric:tabular-nums}
+
+
+/* Bot, chat and folder views share the same usage ledger. */
+.botToggle{gap:8px}
+.botToggle .expander{font-size:15px;line-height:15px;width:10px;color:var(--teal)}
+.botCount{display:block;margin:3px 0 0 36px;font-size:11px}
+.uTable .botRow [data-edit-bot]{color:var(--teal);margin-left:13px}
+.uTable .chatRow td{background:var(--wash);padding-block:10px;font-size:12px}
+.uTable .chatRow button[data-chat]{color:var(--teal);max-width:20vw}
+.uTable .chatRow td:first-child button{margin-left:18px;color:var(--ink)}
+.chatBranch{display:inline-block;flex:none;width:8px;height:9px;border:solid var(--muted);border-width:0 0 1.5px 1.5px;border-radius:0 0 0 4px;margin-bottom:3px}
+.uTable .chatRow:hover td{background:var(--hover)}
+#usageToolbar [data-do=clearSession],#usageToolbar [data-do=clearChat]{display:block;max-width:260px;overflow:hidden;text-overflow:ellipsis;color:var(--teal)}
+#usageForm .orcaInfo,.mapCurrent{padding:15px 16px;background:var(--wash);border-radius:11px;margin-top:16px;overflow-wrap:anywhere}
+.orcaInfo>div,.orcaStats span{display:flex;align-items:center;gap:8px}
+#usageForm .orcaInfo small{margin:0 0 0 auto}
+.orcaStats{margin-top:15px;justify-content:space-between;color:var(--muted);font-size:12px}
+.orcaStats b{color:var(--ink);font-size:17px}
+.orcaOptions{display:grid;grid-template-columns:1fr 1fr;gap:15px 10px;margin:18px 0}
+#usageForm .orcaOptions label{display:flex;align-items:center;gap:7px;margin:0}
+#usageForm :is(#mapForm,#aliasForm,.orcaSettings)>label,#chatChoice label{display:block;margin-top:16px}
+#usageForm :is(#mapForm,#aliasForm,.orcaSettings) :is(input:not([type=checkbox]),select),#mapFind{display:block;margin-top:7px;padding:8px 11px;width:100%;min-width:0;font-size:13px}
+#usageForm .mapFilters{gap:10px}
+#usageForm #mapFind{margin-top:0}
+#mapKind{flex:none;font-size:13px}
+#mapRows{max-height:min(53vh,440px);overflow:auto}
+#mapRows button[data-link]{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;gap:3px 12px;align-items:center;width:100%;height:auto;border:0;border-top:1px solid var(--line);padding:11px 6px;border-radius:0}
+#mapRows button[data-link]:hover{background:var(--hover)}
+#mapRows small{margin:0;font-size:11.5px}
+#mapRows small:last-child{grid-column:1/-1}
+#mapRows small:not(:last-child){color:var(--teal)}
+#mapMore{display:flex;margin:10px auto}
+#usagePage .projs{overflow-x:auto}
+

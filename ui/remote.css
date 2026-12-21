@@ -1,0 +1,32 @@
+/* The dot represents server status. Percentages retain their quota colors. */
+[data-state="normal"]{--stateColor:#109680}
+[data-state="limited"]{--stateColor:#eb792b}
+[data-state="paused"]{--stateColor:#d6a321}
+[data-state="error"]{--stateColor:#e94d5c}
+[data-state="disabled"],[data-state="offline"]{--stateColor:#99a5b4}
+.account .sub[data-state] i,.name .dot[data-state]{background:var(--stateColor);border-radius:50%;flex:none}
+.caption .rowStatus[data-state]{color:var(--muted)}
+.caption .rowStatus[data-state="error"]{color:var(--none)}
+#remote .remoteActions button:focus-visible{outline:2px solid var(--teal,var(--good));outline-offset:2px}
+#manageBox{margin:12px 0 0}
+#manageBox #routeLabel{margin-top:9px}
+#manageBox #routeLabel[hidden]{display:none}
+#manageBox small{line-height:1.5;margin:6px 0 0}
+#remote{margin:10px 0;padding:11px;border:1px solid var(--line);border-radius:10px;background:#809bb40a;font-size:13px;overflow-wrap:anywhere}
+.detail #remote{padding:9px 0 0;border:0;border-radius:0;background:transparent;border-top:1px solid var(--line)}
+#remote .remoteActions{display:flex;align-items:center;gap:9px}
+#remote button{display:flex;align-items:center;justify-content:center;flex:1;min-height:30px;font:inherit;font-weight:550;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:4px 6px;cursor:pointer}
+#remote button:is(.routeBtn,.enableBtn){color:#087e6b;background:#119a8012;border-color:#119a8033}
+#remote button.stopBtn{color:#bf4238;background:#d13f3d0d;border-color:#d13f3d30}
+#remote button:disabled{opacity:.48;cursor:default}
+#remote button:hover:enabled{border-color:currentColor}
+#remote #confirmText{margin:0 0 5px;line-height:1.5;font-weight:600}
+#remoteMsg,.remoteHelp{font-size:12px;color:var(--muted);line-height:1.5}
+#remoteMsg:not(:empty){margin-top:7px}
+.remoteHelp{margin-bottom:10px}
+.creditRecord .changeText{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 12px;background:var(--creditSoft);border-radius:9px;font-size:13px;margin:10px 0}
+@media(prefers-color-scheme:dark){
+    #remote button:is(.routeBtn,.enableBtn){color:#6bdbc0}
+    #remote button.stopBtn{color:#ff918b}
+}
+

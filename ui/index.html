@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%HASH%%'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuotaPort</title>
+<style>%%STYLE%%</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+ <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/></symbol>
+ <symbol id="gear" viewBox="0 0 24 24"><path d="m9 4 .8-2h4.4l.8 2 2 1.2 2.3-.3 2.1 3.7L20 10.5v3l1.4 1.9-2.1 3.7-2.3-.3-2 1.2-.8 2H9.8L9 20l-2-1.2-2.3.3-2.1-3.7L4 13.5v-3L2.6 8.6l2.1-3.7 2.3.3z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+ <symbol id="ticket" viewBox="0 0 24 24"><path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zM14 5v2m0 4v2m0 4v2"/></symbol>
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.5 2.2"/></symbol>
+ <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></symbol>
+ <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="sort" viewBox="0 0 24 24"><path d="m8 8 4-4 4 4m-8 8 4 4 4-4"/></symbol>
+ <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+</svg>
+<header>
+ <img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><b>QuotaPort</b>
+ <nav id="pages" aria-label="主界面"><button data-page="quota" class="on">账号额度</button><button data-page="tokens">Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects">项目统计</button><button data-page="history">历史趋势</button></nav>
+ <select id="scope" aria-label="站点范围" hidden></select>
+ <select id="statistics" aria-label="统计范围" title="仅改变合计，所有账号仍可查看"><option value="all">全部账号</option><option value="enabled">仅启用账号</option><option value="routing">仅调度中账号</option></select>
+ <span id="connection"><i></i><span id="server">未连接</span></span>
+ <div class="grow"></div>
+ <span id="localStatus" hidden></span>
+ <button id="scanUsage" title="刷新本机用量 ⌘R" hidden><svg><use href="#refresh"/></svg>刷新</button>
+ <button id="usagePrefs" title="用量设置" hidden><svg><use href="#gear"/></svg>用量设置</button>
+ <span id="updated" aria-live="polite"></span>
+ <button id="sync" title="刷新当前范围 ⌘R"><svg><use href="#refresh"/></svg><span>刷新</span></button>
+ <button id="settings" title="站点与偏好设置 ⌘," aria-label="站点与偏好设置"><svg><use href="#gear"/></svg></button>
+</header>
+<main id="quotaPage">
+ <section id="overview" aria-label="所有账号合计"></section>
+ <section id="accounts">
+  <div class="toolbar">
+   <h2>站点与账号</h2><span id="count"></span><div class="grow"></div>
+   <button id="group" hidden>全部收起</button>
+   <nav id="filters"><button data-mode="all" class="on">全部</button><button data-mode="low" title="任一有效窗口剩余不超过 20%">低额度</button><button data-mode="cards">有重置卡</button><button data-mode="issues">需关注</button><button id="cardFilter" data-mode="expiring" title="只看有效期不足 7 天的重置卡" hidden>临期卡</button><button id="weekFilter" data-mode="weekly" hidden>周提醒</button></nav>
+   <label class="search"><svg><use href="#search"/></svg><input type="search" id="searchBox" placeholder="搜索账号或站点" aria-label="搜索账号或站点"></label>
+  </div>
+  <div class="grid head" id="sorters"></div>
+  <section id="rows"></section>
+  <footer><svg><use href="#info"/></svg><span id="foot"></span><div class="grow"></div><button id="cardHistoryBtn" type="button">操作记录</button><span id="interval"></span></footer>
+ </section>
+</main>
+<section id="usagePage" hidden>
+ <div id="usageToolbar"></div>
+ <div id="usageNotice" role="status" hidden></div>
+ <section id="liveSessions" hidden></section>
+ <div id="usageBody"></div>
+</section>
+<dialog id="usageDialog">
+ <button class="close" id="closeUsage" aria-label="关闭"><svg><use href="#x"/></svg></button>
+ <div id="usageForm"></div>
+</dialog>
+<dialog id="setup">
+  <button type="button" id="closeSetup" class="close" aria-label="关闭"><svg><use href="#x"/></svg></button>
+  <div class="setupTitle"><img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><h1>QuotaPort 设置</h1><button type="button" id="abortSync" hidden>取消同步</button></div>
+  <nav id="tabs"><button id="siteTab" class="on">站点管理</button><button id="generalTab">通用设置</button><button id="menuTab">菜单栏与启动</button></nav>
+ <section id="manager" hidden>
+   <div class="line"><h2>我的站点</h2><button class="primary" id="add">＋ 添加站点</button></div>
+   <div id="legacyHint" hidden>
+     <strong>旧版密钥需要重新保存</strong>
+     <small>点「编辑」重新填写一次即可。也可以点「从钥匙串导入」，仅导入时 macOS 可能会要求输入密码。</small>
+   </div>
+   <div id="siteList"></div>
+   <small>停用只会暂停本机监测。移除站点会清除应用保存的密钥、续期备注和手动关联，旧钥匙串条目保持不变。</small>
+   <p id="manageMsg" role="status"></p>
+ </section>
+ <form id="connect">
+  <div class="line platformLine"><label for="platform">站点类型</label><select id="platform"><option value="sub">Sub2API</option><option value="cpa">CLIProxyAPI</option></select></div>
+  <div class="line editor"><input id="siteName" required aria-label="站点名称" maxlength="24" placeholder="站点名称，如香港">
+   <select id="color" aria-label="站点颜色"><option value="blue">蓝色</option><option value="teal">青绿</option><option value="purple">紫色</option><option value="amber">琥珀</option><option value="rose">玫红</option><option value="slate">灰色</option></select>
+  </div>
+  <label>站点地址<input type="url" autocomplete="off" id="root" required maxlength="1024" placeholder="https://sub2api.example.com:8443"></label>
+  <label><span id="keyLabel">管理员访问密钥</span><input type="password" autocomplete="off" id="key" maxlength="4096" placeholder="粘贴受限管理密钥"></label>
+  <small id="keyHint">请授予 accounts.read、accounts.identity.read 和 openai.quota.read 权限，并限定为 OpenAI OAuth 账号。</small>
+  <div class="line">
+   <label><input type="checkbox" id="remember" checked>在本机记住密钥</label>
+   <label><input type="checkbox" id="enabled" checked>启用监测</label>
+  </div>
+  <small id="storageHint">密钥由 QuotaPort 保存在本机，启动时无需解锁钥匙串。</small>
+  <div id="manageBox">
+   <label><input type="checkbox" id="manage">允许远程启用和停用账号</label>
+   <label id="routeLabel"><input type="checkbox" id="manageRoute">允许远程开启和暂停调度</label>
+   <small id="manageHint"></small>
+  </div>
+  <div id="allowCardsBox">
+   <label><input type="checkbox" id="allowCards">允许在本站手动使用重置卡</label>
+   <small id="allowCardsHint"></small>
+  </div>
+  <label id="mirrorBox" hidden>镜像关联<select id="mirror"></select><small>仅在共用同一数据库时选择主站，按相同的站内账号编号合并。</small></label>
+  <p id="formMsg" role="status"></p>
+  <div class="actions">
+   <button type="button" id="back">返回</button>
+   <div class="grow"></div>
+   <button type="button" id="cancel" hidden>取消</button>
+   <button type="button" id="test">测试连接</button>
+   <button id="submit" type="submit" class="primary">保存并同步</button>
+  </div>
+  <button type="button" id="localOnly" class="link">仅查看本机 Token 用量</button>
+  <button type="button" id="example" class="link">浏览多站点演示</button>
+ </form>
+ <form id="general" hidden>
+  <div class="line"><span>自动刷新间隔</span>
+   <select id="minutes" aria-label="自动刷新间隔"><option value="0">手动刷新</option><option value="1">每 1 分钟</option><option value="5">每 5 分钟</option><option value="15">每 15 分钟</option><option value="30">每 30 分钟</option></select>
+  </div>
+  <div class="line"><label><input type="checkbox" id="dedup" checked>跨站自动合并相同的 ChatGPT 账号</label></div>
+  <small>同时匹配工作区和用户标识。标识缺失时，可在账号详情填写相同的关联名称。手动关联和镜像设置始终生效。</small>
+  <p id="generalMsg" role="status"></p>
+  <button class="primary">保存设置</button>
+ </form>
+ <form id="appearance" hidden>
+  <label>菜单栏显示<select id="menuMode">
+   <option value="icon">仅图标</option><option value="five" selected>图标 + 5h 总剩余</option>
+   <option value="week">图标 + 7d 总剩余</option><option value="both">图标 + 5h / 7d 总剩余</option>
+   <option value="tokens">今日 Token</option><option value="monthTokens">本月 Token</option>
+   <option value="cost">今日估算费用</option><option value="fiveTokens">5h 剩余 + 今日 Token</option>
+   <option value="fiveCost">5h 剩余 + 今日估算费用</option><option value="tokensCost">今日 Token + 估算费用</option>
+  </select></label>
+  <label>菜单栏统计范围<select id="menuScope"><option value="">全部站点</option></select></label>
+  <label>快捷面板排序<select id="menuSort">
+   <option value="five">5h 剩余从低到高</option><option value="week">7d 剩余从低到高</option>
+   <option value="name">按账号名称</option><option value="server">与服务器列表一致</option>
+  </select></label>
+  <div class="options">
+    <label><span>隐藏 Dock 图标</span><input id="hideDock" type="checkbox" checked></label>
+    <label><span>启动时打开主界面</span><input id="showMain" type="checkbox"></label>
+    <label><span>登录 Mac 时自动启动</span><input id="login" type="checkbox"></label>
+  </div>
+  <section class="weekSettings">
+    <label><input id="weekly" type="checkbox" checked> 周额度可能用不完时提醒</label>
+    <label>每个满 5h 窗口消耗的周额度（%）<input type="number" id="weekRate" step="0.1" min="0.1" max="100" placeholder="自动学习"></label>
+    <small>留空时按账号学习。填写后对所有账号使用同一比例，例如 15 表示一窗可用掉周额度的 15%。</small>
+    <label><input id="weekNotify" type="checkbox"> 发送周额度系统通知</label>
+    <label><input id="cardNotify" type="checkbox"> 重置卡有效期不足 7 天时发送系统通知</label>
+    <label><input id="sessionNotify" type="checkbox"> AI 等待输入或本轮完成时发送系统通知</label>
+    <small>首次启用请允许 macOS 通知。通知不含账号、路径和会话内容。</small>
+  </section>
+  <p id="menuMsg" role="status"></p>
+  <button id="saveMenu" class="primary">保存设置</button>
+ </form>
+</dialog>
+<dialog id="detail">
+ <button id="closeDetail" class="close" aria-label="关闭"><svg><use href="#x"/></svg></button>
+ <div id="detailContent"></div>
+ <div id="remoteBox"></div>
+ <div id="useCards"></div>
+ <form id="note">
+  <label>手动记录下次续期时间<input type="datetime-local" id="date" min="2000-01-01T00:00" max="2999-12-31T23:59"></label>
+  <label id="linkBox">跨站关联名称<input type="text" id="linkName" maxlength="64" list="links" placeholder="同一账号在不同站点填写相同名称"></label>
+  <datalist id="links"></datalist>
+  <small id="noteTip"></small>
+  <div class="actions"><button type="button" id="removeNote">清除备注</button><button class="primary">保存</button></div>
+ </form>
+</dialog>
+<script>%%APP%%</script>
+</body></html>

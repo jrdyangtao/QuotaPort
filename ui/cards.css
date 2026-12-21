@@ -1,0 +1,51 @@
+
+/* Explicit, one-card confirmations share a layout in both windows. */
+#cardDialog,.creditBox,#cardHistoryBtn{--creditGreen:#087e6b;--creditSoft:#eef6f6;--creditPaper:#fff;--creditAlert:#9b4c10;--creditTint:#fff3e5}
+@media(prefers-color-scheme:dark){
+    #cardDialog,.creditBox,#cardHistoryBtn{--creditGreen:#63d9bd;--creditSoft:#253938;--creditPaper:#222930;--creditAlert:#ffb868;--creditTint:#443424}
+}
+#allowCardsBox{margin-top:12px}
+#allowCardsBox label{display:flex;align-items:center;gap:7px;font-size:13px}
+#allowCardsBox small{margin:4px 0 0;line-height:1.5}
+#cardHistoryBtn{font-size:12px;background:transparent;border:0;color:var(--creditGreen);padding:0 6px}
+#cardHistoryBtn.bad{color:var(--red)}
+#cardHistoryBtn:hover{text-decoration:underline}
+#interval{margin-left:6px}
+.creditHint{font-size:12px;color:var(--muted);margin:9px 0;line-height:1.6}
+.creditBox{margin:9px 0 12px}
+.detail .creditBox{margin-bottom:4px}
+.creditBox button,#cardDialog button{font-size:13px;line-height:1.3;border:1px solid var(--line);border-radius:8px;height:33px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0 12px}
+.creditBox button{color:var(--creditGreen);background:var(--creditPaper)}
+.creditBox button:disabled,#cardDialog button:disabled{opacity:.5;cursor:default}
+.creditBox .prepareCard{width:100%;background:var(--creditSoft);border-color:transparent;font-weight:600}
+.creditBox .pickCard{margin:0 0 6px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;gap:7px}
+.creditBox .pickOne{font-size:12px;height:26px;padding:0 10px}
+.creditBox button:hover:enabled,#cardDialog button:hover:enabled{border-color:var(--creditGreen)}
+#cardDialog{width:456px;max-width:calc(100vw - 28px);max-height:calc(100vh - 28px);border-radius:16px;border:1px solid var(--line);box-sizing:border-box;padding:24px;color:var(--ink);background:var(--creditPaper);overflow:auto;font-size:13px;box-shadow:0 15px 40px #12284322}
+#cardDialog::backdrop{background:rgba(17,36,56,.38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#cardDialog.cardCompact{padding:17px}
+#cardHeading{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:650;margin:0 0 16px}
+#cardHeading svg:not(.logo){width:22px;height:22px;color:var(--creditGreen)}
+.creditTarget,.creditStamp{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.creditTarget b{color:var(--ink);font-size:14px}
+.creditValues{display:flex;flex-wrap:wrap;background:var(--creditSoft);border-radius:10px;gap:8px;padding:13px;margin:12px 0}
+.creditValues div{display:grid;gap:5px;flex:1 0 auto}
+.creditValues span,.creditChoice span,#cardDeadline{font-size:12px;color:var(--muted)}
+.creditValues strong{font-size:14px;white-space:nowrap}
+.cardCompact .creditValues strong{font-size:13px}
+.creditChoice{display:grid;gap:5px;margin:16px 0 12px}
+#cardDialog select{box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--line);font:inherit;border-radius:8px;padding:8px 6px;background:var(--creditPaper);color:var(--ink)}
+#cardDialog small{display:block;line-height:1.55;color:var(--muted);font-size:12px;margin:0}
+.creditWarning,.creditMessage{color:var(--creditAlert);font-size:13px;padding:11px 12px;background:var(--creditTint);border-radius:9px;line-height:1.6;overflow-wrap:anywhere}
+.creditMessage{color:var(--creditGreen);background:var(--creditSoft)}
+#cardDeadline{margin-top:8px}
+.creditActions{display:flex;gap:10px;justify-content:end;margin-top:17px}
+#cardDialog .creditSubmit{color:#fff;background:#087e6b;border-color:transparent;font-weight:600}
+#cardDialog .creditSubmit:hover:enabled{background:#066452}
+.creditLog{max-height:53vh;overflow-y:auto}
+.creditRecord{padding:15px 0;border-top:1px solid var(--line)}
+.creditStamp{margin-bottom:6px;font-variant-numeric:tabular-nums}
+.creditRecord button{margin-top:9px}
+.creditOK{color:var(--creditGreen)}
+.creditOther{color:var(--creditAlert)}
+
