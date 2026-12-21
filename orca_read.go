@@ -156,6 +156,13 @@ func orcaQuery(path, q string, read func(func(int32) string)) error {
 	if !orcaFile(path) || loadSQL() != nil {
 		return errOrca
 	}
+	// macOS aliases /var and /tmp to /private. Resolve only the parent.
+	// Keep SQLITE_OPEN_NOFOLLOW for the database itself.
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return errOrca
+	}
+	path = filepath.Join(dir, filepath.Base(path))
 	const readOnlyNoFollow = 1 | 0x01000000
 	flags := int32(readOnlyNoFollow)
 	if _, e := os.Lstat(path + "-wal"); e == nil {
