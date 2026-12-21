@@ -152,7 +152,7 @@ func orcaSources(home, path string) ([]orcaSource, string) {
 
 // Never create Orca files, even for a WAL database. Don't use immutable
 // mode on live WALs: recently renamed chats may be present only in the WAL.
-func orcaQuery(path, q string, read func(func(int32) string)) error {
+func openReadOnlySource(path string, db *usageDB) error {
 	if !orcaFile(path) || loadSQL() != nil {
 		return errOrca
 	}
@@ -175,10 +175,17 @@ func orcaQuery(path, q string, read func(func(int32) string)) error {
 	} else {
 		return errOrca
 	}
-	db := &usageDB{}
-	defer db.close()
 	if sqlNative.openV2(path, &db.handle, flags, 0) != 0 || db.exec("PRAGMA query_only=ON") != nil || db.exec("PRAGMA trusted_schema=OFF") != nil {
 		return errOrca
+	}
+	return nil
+}
+
+func orcaQuery(path, q string, read func(func(int32) string)) error {
+	db := &usageDB{}
+	defer db.close()
+	if err := openReadOnlySource(path, db); err != nil {
+		return err
 	}
 	st, e := db.prepare(q)
 	if e != nil {

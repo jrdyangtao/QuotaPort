@@ -111,14 +111,16 @@ type incoming struct {
 	Done, Total      int
 }
 type MenuRequest struct {
-	SiteIDs  []string     `json:"siteIDs"`
-	Collapse bool         `json:"collapse"`
-	Height   int          `json:"height"`
-	Session  string       `json:"session"`
-	Period   string       `json:"period"`
-	Usage    UsageConfig  `json:"usage"`
-	Filter   usageFilter  `json:"filter"`
-	Sites    []SiteStatus `json:"sites"`
+	UpdateOptions *updateOptions `json:"updateOptions"`
+	Link          string         `json:"link"`
+	SiteIDs       []string       `json:"siteIDs"`
+	Collapse      bool           `json:"collapse"`
+	Height        int            `json:"height"`
+	Session       string         `json:"session"`
+	Period        string         `json:"period"`
+	Usage         UsageConfig    `json:"usage"`
+	Filter        usageFilter    `json:"filter"`
+	Sites         []SiteStatus   `json:"sites"`
 	Request
 	Options MenuOptions      `json:"options"`
 	Login   bool             `json:"login"`
@@ -128,6 +130,7 @@ type MenuRequest struct {
 
 // Only the redacted rows cross into the popover. AppKit owns this state.
 type trayState struct {
+	Update         string             `json:"update,omitempty"`
 	FoldSaveFailed bool               `json:"foldSaveFailed,omitempty"`
 	Expiring       map[string][]int64 `json:"expiring,omitempty"`
 	cardFlag       bool
@@ -176,7 +179,7 @@ func (s *trayState) accept(e incoming, now int64) {
 		}
 	case "tested":
 	case "forgotten":
-		*s = trayState{Options: s.Options, Usage: s.Usage, Sessions: s.Sessions}
+		*s = trayState{Update: s.Update, Options: s.Options, Usage: s.Usage, Sessions: s.Sessions}
 	case "failure":
 		s.Message = e.Message
 	case "progress":

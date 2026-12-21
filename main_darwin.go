@@ -103,6 +103,7 @@ func main() {
 	bar := menuBar{trayState: trayState{Options: readOptions(optionsPath)}}
 	appDir := filepath.Dir(optionsPath)
 	book := loadBook(appDir)
+	var updates updateManager
 	var credits cardAlerts
 	activityAlerts := sessionAlerts{started: time.Now().Unix()}
 	if _, e := os.Stat(filepath.Join(appDir, "settings.json")); os.IsNotExist(e) {
@@ -172,6 +173,7 @@ func main() {
 		if bar.Busy {
 			return
 		}
+		updates.writing = r.Action == "cardUse" || r.Action == "accountStatus" || r.Action == "accountSchedule" || r.Action == "cardResolve"
 		bar.Busy = true
 		bar.Progress = ""
 		if r.Action == "refresh" || r.Action == "connect" {
@@ -247,6 +249,9 @@ func main() {
 		var r MenuRequest
 		s := objc.Send[string](body, sel("UTF8String"))
 		if len(s) > 2<<20 || json.Unmarshal([]byte(s), &r) != nil || (len(s) > 16384 && r.Action != "usageSave" && r.Action != "usageRebuild") {
+			return
+		}
+		if updates.handle(r, source == bar.view) {
 			return
 		}
 		if r.Action == "accountStatus" || r.Action == "accountSchedule" {
@@ -453,6 +458,9 @@ func main() {
 			cardHistory = e.CardHistory
 		}
 		bar.accept(e, time.Now().Unix())
+		if !bar.Busy {
+			updates.writing = false
+		}
 		if e.Event == "forgotten" || (e.Event == "snapshot" && e.Reason == "forget") {
 			bar.Options.retainSites(currentPrefs.Sites)
 			bar.FoldSaveFailed = bar.Options.save(optionsPath) != nil
@@ -511,6 +519,7 @@ func main() {
 	}
 	launch := func(self objc.ID, _ objc.SEL, _ objc.ID) {
 		bar.install(self)
+		updates.start(self, web, appDir, &bar)
 		go monitorUsage(appDir, home, usageRequests, usageReplies)
 		class("NSTimer").Send(sel("scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:"), float64(0.5), self, sel("readUsage:"), objc.ID(0), true)
 		// Monitoring must not depend on timers or script execution in a hidden WKWebView.
@@ -545,7 +554,7 @@ func main() {
 			protocols = append(protocols, p)
 		}
 	}
-	cls, err := objc.RegisterClass("QuotaPortDelegate", objc.GetClass("NSObject"), protocols, nil, []objc.MethodDef{
+	cls, err := objc.RegisterClass("QuotaPortDelegate", objc.GetClass("NSObject"), protocols, nil, append(updates.methods(), []objc.MethodDef{
 		{Cmd: sel("userContentController:didReceiveScriptMessage:"), Fn: onMessage},
 		{Cmd: sel("webViewWebContentProcessDidTerminate:"), Fn: func(_ objc.ID, _ objc.SEL, source objc.ID) {
 			if source == bar.view {
@@ -568,6 +577,7 @@ func main() {
 		}},
 		{Cmd: sel("checkQuotas:"), Fn: pulse},
 		{Cmd: sel("readUsage:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) {
+			updates.tick()
 			for {
 				select {
 				case result := <-usageReplies:
@@ -609,7 +619,7 @@ func main() {
 			return false
 		}},
 		{Cmd: sel("applicationShouldTerminateAfterLastWindowClosed:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) bool { return false }},
-	})
+	}...))
 	if err != nil {
 		panic(err)
 	}

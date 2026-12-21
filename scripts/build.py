@@ -106,6 +106,9 @@ with tempfile.TemporaryDirectory() as tmp:
                    version / "Updater.app", framework, app]:
         run("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
     run("codesign", "--verify", "--strict", "--deep", "--verbose=2", app)
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        from smoke import smoke
+        smoke(app)
     run("pkgbuild", "--analyze", "--root", root, base / "components.plist")
     components = plistlib.loads((base / "components.plist").read_bytes())
     for component in components:

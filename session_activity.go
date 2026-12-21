@@ -690,19 +690,9 @@ func codexAppNames(base string) map[string]string {
 	if path == "" || loadSQL() != nil {
 		return nil
 	}
-	// Avoid causing SQLite to create a shared-memory file in the source directory.
-	if _, err := os.Lstat(path + "-wal"); err == nil {
-		if sh, e := os.Lstat(path + "-shm"); e != nil || !sh.Mode().IsRegular() {
-			return nil
-		}
-	}
 	db := &usageDB{}
 	defer db.close()
-	const readOnlyNoFollow = 1 | 0x01000000
-	if sqlNative.openV2(path, &db.handle, readOnlyNoFollow, 0) != 0 {
-		return nil
-	}
-	if db.exec("PRAGMA query_only=ON") != nil || db.exec("PRAGMA trusted_schema=OFF") != nil {
+	if openReadOnlySource(path, db) != nil {
 		return nil
 	}
 	st, err := db.prepare("SELECT id,substr(name,1,128) FROM threads WHERE name IS NOT NULL AND name<>'' ORDER BY updated_at DESC LIMIT 512")

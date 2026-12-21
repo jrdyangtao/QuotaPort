@@ -113,7 +113,17 @@ func TestOrcaProfileAndUsage(t *testing.T) {
 	if bytes.Contains(raw, []byte("新支线名称")) {
 		t.Fatal("hidden title")
 	}
+	// Apple's SQLite may persist WAL sidecars even after the last writer closes.
+	// Checkpoint the fixture and explicitly establish the no-sidecar precondition.
+	if err := db.exec("PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		t.Fatal(err)
+	}
 	db.close()
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if err := os.Remove(journal + suffix); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
 	u.config.Orca = orcaOptions{}
 	u.syncOrca(true)
 	if len(u.orca.view.Links) != 4 {
