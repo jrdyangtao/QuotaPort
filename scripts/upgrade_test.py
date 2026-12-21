@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix="test-upgrade-", dir=root) as temp:
     finally:
         run("hdiutil", "detach", mount)
     expected = digest(exe)
-    version = dict(version="2.0.0" if metadata["build"]==20 else "0.9.0", build=metadata["build"] - 1)
+    version = dict(version="1.0.0", build=metadata["build"] - 1)
     info = plistlib.loads(plist.read_bytes())
     info.update(CFBundleVersion=str(version["build"]), CFBundleShortVersionString=version["version"])
     plist.write_bytes(plistlib.dumps(info))

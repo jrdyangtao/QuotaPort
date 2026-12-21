@@ -67,7 +67,7 @@ func startLog(home string) {
 			log.SetOutput(io.MultiWriter(os.Stderr, f))
 		}
 	}
-	log.Println("QuotaPort 1.0.0 arm64 | process started")
+	log.Println("QuotaPort 1.0.1 arm64 | process started")
 }
 
 func installStatusItem(target objc.ID) objc.ID {

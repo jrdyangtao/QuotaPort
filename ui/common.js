@@ -188,12 +188,75 @@ function updateWaitTimes(root){
 }
 
 
-// Both quota views use the same issue definition and site subtotals.
-function needsAttention(r,notes){
-    const date=notes?.[uid(r)]||r.renew||r.ends;
-    return !!(cardRisk(r)||weekRisk(r)||r.offline||r.unknown||r.shared||r.problem||
-        r.duplicate||r.disabled||!live(r,'five')||!live(r,'week')||
-        r.status!=='active'||r.limited||r.retry>sec()||r.schedulable===false||(date&&date<=sec()+3*86400));
+// Counts, filters, tooltips and both account views share these rules.
+// Multiple reasons for a single account still count as one affected row.
+function attentionReasons(r,notes){
+    const reasons=[],now=sec();
+    const add=(label,detail=label)=>reasons.push({label,detail});
+    if(r.offline)add('站点离线','站点离线，正在显示缓存数据');
+    if(r.problem)add('读取异常','未计入合计，额度读取失败 · '+r.problem);
+    const disabled=r.disabled||['inactive','disabled'].includes(r.status);
+    if(disabled)add('账号已停用');
+    if(r.schedulable===false||r.status==='paused')add('暂停调度','账号已暂停调度');
+    const retry=r.retry>now;
+    if(r.limited||r.status==='rate_limited'){
+        const label=r.status==='rate_limited'?'账号限流':'额度受限';
+        add(label,(r.reason||label)+(retry?' · '+full(r.retry)+' 后重试':''));
+    }else if(retry){
+        add('等待重试',(kindOf(r)==='cpa'?'CPA 下次重试':'临时限制至')+' · '+full(r.retry));
+    }
+    if(!['active','inactive','disabled','paused','rate_limited'].includes(r.status)){
+        const label=r.status==='expired'?'账号已过期':r.status==='unavailable'?'暂不可用':r.status==='error'?'账号异常':'状态未知';
+        add(label,r.reason?label+' · '+r.reason:label);
+    }
+    // A failed read already explains both unavailable windows.
+    if(!r.offline&&!r.problem){
+        const missing=[],stale=[];
+        for(const [key,label] of [['five','5h'],['week','7D']]){
+            if(!r[key])missing.push(label);
+            else if(!live(r,key))stale.push(label);
+        }
+        if(missing.length)add(missing.join('/')+' 缺失','未返回 '+missing.join('、')+' 额度');
+        if(stale.length)add(stale.join('/')+' 待刷新',stale.join('、')+' 已到重置时间，请刷新额度');
+    }
+    const note=notes?.[uid(r)],date=note||r.renew||r.ends;
+    if(date&&date<=now+3*86400){
+        const past=date<=now;
+        if(note)add(past?'备注日期已过':'续期备注临近','手动续期备注'+(past?'已到期':'将在 3 天内到期')+' · '+full(date));
+        else if(r.renew)add(past?'续期日已过':'即将续期',(past?'已到续期日':'将在 3 天内续期')+' · '+full(date));
+        else add(past?'订阅已到期':'订阅将到期',(past?'订阅已到期':'订阅将在 3 天内到期')+' · '+full(date));
+    }
+    const due=cardDue(r);
+    if(due.length)add('重置卡临期',due.length+' 张重置卡将在 7 天内到期 · 最早 '+full(Math.min(...due)));
+    if(weekRisk(r))add('周额度提醒',weekSummary(forecastFor(r)));
+    if(r.unknown)add('身份待确认','账号身份信息不完整，可手动关联同一个账号');
+    if(r.shared||r.duplicate)add('重复账号','同一账号有多条记录，合计仅取各项最新有效读数');
+    return reasons;
+}
+const needsAttention=(r,notes)=>attentionReasons(r,notes).length>0;
+function attentionTag(r,notes){
+    const reasons=attentionReasons(r,notes);
+    if(!reasons.length)return '';
+    const more=reasons.length>1?' +'+(reasons.length-1):'';
+    const hint=esc(reasons.map(a=>a.detail).join('\n'));
+    return `<span class="attentionTag" title="${hint}" aria-label="需关注，${hint}">${esc(reasons[0].label)}${more}</span>`;
+}
+function attentionDetail(r,notes){
+    const reasons=attentionReasons(r,notes);
+    if(!reasons.length)return '';
+    return `<section class="attentionDetail"><strong>${warningIcon}关注原因</strong><ul>${reasons.map(a=>'<li>'+esc(a.detail)+'</li>').join('')}</ul></section>`;
+}
+function siteAttention(rows,notes){
+    const lines=[];
+    let count=0;
+    for(const r of rows){
+        const reasons=attentionReasons(r,notes);
+        if(!reasons.length)continue;
+        count++;
+        if(lines.length<6)lines.push(r.name+' · '+reasons.map(a=>a.detail).join('，'));
+    }
+    if(count>lines.length)lines.push('另有 '+(count-lines.length)+' 个账号，点击「需关注」查看');
+    return {count,details:lines.join('\n')};
 }
 const warningIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4a1.85 1.85 0 0 1 3.2 0l8 14a1.85 1.85 0 0 1-1.6 2.8H4A1.85 1.85 0 0 1 2.4 18zM12 9v4m0 3.6v.2"/></svg>';
 
@@ -201,11 +264,12 @@ function siteHeading(site,all,visible,closed,notes,compact){
     // The local aggregate works on copies. The account detail and card
     // alerts must continue to reflect inclusion in the global totals.
     const local=aggregate(all.map(r=>({...r,key:r.local||uid(r)})));
-    const attention=all.filter(r=>needsAttention(r,notes)).length;
+    const {count:attention,details}=siteAttention(all,notes);
+    const hint=`本站有 ${attention} 个账号需关注\n${details}`;
     const error=site.missing?'缺密钥':site.error?'离线':cooldown(site);
     const status=error||(!site.at&&!all.length?'同步中':timeLabel(site));
     const count=all.length===visible?String(visible):visible+'/'+all.length;
-    const warn=attention?`<span class="groupAlert" title="本站有 ${attention} 个账号需关注">${warningIcon}${attention}</span>`:'';
+    const warn=attention?`<span class="groupAlert" title="${esc(hint)}" aria-label="${esc(hint)}">${warningIcon}${attention}</span>`:'';
     const cards=local.filter(r=>r.cards&&!r.cards.cached);
     const n=cards.reduce((a,r)=>a+cardCount(r),0);
     const sums=['five','week'].map(k=>{
@@ -213,7 +277,7 @@ function siteHeading(site,all,visible,closed,notes,compact){
         return `<b class="siteAmount${total.length>7?' wide':''}" title="本站 ${k==='five'?'5h':'7d'} 合计 ${total}">${total}</b>`;
     }).join('');
     const label=`${site.name} · ${kindTitle(site)} · ${all.length} 个账号 · ${attention} 个需关注 · ${status}`;
-    const title=`${label}${site.error?' · '+site.error:''}\n按站点独立统计，筛选明细不改变合计`;
+    const title=`${label}${site.error?' · '+site.error:''}${attention?'\n'+details:''}\n按站点独立统计，筛选明细不改变合计`;
     return `<button type="button" class="groupRow grid" data-fold="${esc(site.id)}" aria-expanded="${!closed}" title="${esc(title)}">
         <span class="siteTitle">${icon('chev')}${siteBadge(site)}${kindTag(site)}
         <span class="siteCount">${compact&&error?esc(error==='离线'||error==='缺密钥'?error:'限流'):count+' 个'}</span>${compact?warn:''}</span>

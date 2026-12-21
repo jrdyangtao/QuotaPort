@@ -50,14 +50,14 @@ function renderOverview(){
     sums.push(`<div class="summary cards"><div><h3>${icon('ticket')}可用重置卡</h3><div class="total">${known.length?fmt(n)+'<span> 张</span>':'—'}</div><small>${label}</small></div>${tickets}</div>`);
     $('overview').innerHTML=sums.join('');
 }
-function account(r){
+function account(r,showTag=true){
     const [state,label]=rowStatus(r);
     const initials=Array.from(r.name)[0]?.toUpperCase()||'?';
     const plan=r.plan?r.plan.charAt(0).toUpperCase()+r.plan.slice(1):'OAuth';
     return `<div class="account"><span class="avatar c${r.id%5}">${esc(initials)}</span>
     <div><div class="title"><strong class="truncate" title="${esc(r.name)}">${esc(r.name)}</strong></div>
     <div class="sub" data-state="${state}"><span class="plan truncate">${esc(plan)}</span>
-    <i></i>${state!=='normal'?label:r.shared||r.duplicate?'已合并':r.unknown?'待确认':label}</div></div></div>`;
+    <i title="${esc(label)}"></i>${(showTag&&attentionTag(r,notes))||esc(label)}</div></div></div>`;
 }
 function meter(r,k){
     const w=r[k];
@@ -136,16 +136,13 @@ function detail(r) {
     const details=(r.cards?.dates||[]).map(t=>due.has(t)?
         `<span class="sub dueDate">${full(t)} 到期 · 还剩 ${dueText(t)}</span>`:
         `<span class="sub">${full(t)} · ${t<=sec()?'已过期':'到期'}</span>`).join('');
-    $('detailContent').innerHTML=account(r)+item('平台与站点',kindTitle(r)+' · '+esc(station(r.site)?.name||'—'))+(kindOf(r)==='cpa'?item('账号状态',esc(statuses[r.status]||'未知')):item('账号 ID',r.id)+item('账号状态',accountText(r))+item('调度开关',routeText(r)))+item('5h 窗口',quota('five'))+item('7d 窗口',quota('week'))+weeklyDetail(r)+
+    $('detailContent').innerHTML=account(r,false)+attentionDetail(r,notes)+item('平台与站点',kindTitle(r)+' · '+esc(station(r.site)?.name||'—'))+(kindOf(r)==='cpa'?item('账号状态',esc(statuses[r.status]||'未知')):item('账号 ID',r.id)+item('账号状态',accountText(r))+item('调度开关',routeText(r)))+item('5h 窗口',quota('five'))+item('7d 窗口',quota('week'))+weeklyDetail(r)+
         item('订阅到期',full(r.ends))+item('下次续期 · 服务端',full(r.renew))+
         item('重置卡',n===null?'未提供':n+' 张'+(r.cards.cached?' · 缓存':'')+details)+
         item('数据采集时间',full(r.sample))+
         (r.reason?item('状态说明',esc(r.reason)):'')+
         (r.retry>sec()?item(kindOf(r)==='cpa'?'CPA 下次重试':'临时限制至',full(r.retry)):'')+
-        (r.problem?`<p class="bad">${esc(r.problem)}。本账号未计入合计。</p>`:'')+
-        (r.offline?`<p class="bad">站点离线 · ${timeLabel(station(r.site))}，未计入合计。</p>`:'')+
-        (r.unknown?'<p>未取得完整身份标识，可手动关联同一个账号。</p>':'')+
-        (r.shared||r.duplicate?'<p>此账号有多条记录，各项分别计入最新有效读数。</p>':'');
+        (r.offline?`<p class="bad">站点离线 · ${timeLabel(station(r.site))}，未计入合计。</p>`:'');
 }
 $('detail').oncancel=e=>{if(busy==='accountStatus')e.preventDefault()};
 function showDetail(id) {

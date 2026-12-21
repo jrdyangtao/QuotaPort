@@ -69,6 +69,63 @@ with sync_playwright() as pw:
     def closed(p):
         return p.locator('.groupRow[aria-expanded=false]').evaluate_all("els=>els.map(e=>e.dataset.fold)")
 
+    # Full quotas and an active account can still have a billing reminder.
+    for compact in (True, False):
+        view=frame(compact)
+        station=dict(sites[2],name="示例站",count=2)
+        one=dict(rows[5],name="ivy@example.com",renew=0,ends=now+3*86400,cards=dict(count=0,dates=[]),
+                 five=dict(left=100,reset=now+3600),week=dict(left=95,reset=now+6*86400))
+        two=dict(rows[6],name="fern@example.com",renew=now+3*86400+1,cards=dict(count=0,dates=[]),
+                 five=dict(left=100,reset=now+3600),week=dict(left=98,reset=now+6*86400))
+        state=dict(source if compact else snapshot,sites=[station],rows=[one,two],expiring={},notes={})
+        if not compact:
+            view.set_viewport_size(dict(width=910,height=600))
+            send(view,dict(event="ready",prefs=prefs,sites=[station],native=True,hasKey=True))
+        send(view,state)
+        headerTip=view.locator(".groupAlert")
+        assert headerTip.inner_text()=="1"
+        tip=headerTip.get_attribute("title")
+        assert "ivy@example.com" in tip and "订阅将在 3 天内到期" in tip and "fern@" not in tip
+        first=view.locator('[data-id="cpa:5"]')
+        assert first.locator('.attentionTag').inner_text()=="订阅将到期"
+        assert not view.locator('[data-id="cpa:6"] .attentionTag').count()
+        assert first.locator('.attentionTag').evaluate('el=>el.scrollWidth<=el.clientWidth')
+        if compact:
+            fit(view)
+            preview(view,"attention")
+        changed=dict(one,unknown=True,retry=now+300)
+        send(view,dict(state,rows=[changed,two]))
+        assert headerTip.inner_text()=="1" and " +2" in first.inner_text()
+        assert "CPA 下次重试" in headerTip.get_attribute("title")
+        first.click()
+        assert view.locator(".attentionDetail li").count()==3
+        assert "账号身份信息不完整" in view.inner_text(".attentionDetail")
+        if compact:
+            first.click()
+        else:
+            view.click("#closeDetail")
+        send(view,dict(state,notes={"cpa:5": now-60}))
+        assert "备注日期已过" in first.inner_text()
+        send(view,dict(state,rows=[dict(one,ends=0),two]))
+        assert not view.locator(".groupAlert,.attentionTag").count()
+        for patch,reason in [
+            (dict(renew=now+3600),"将在 3 天内续期"),
+            (dict(renew=now-60),"已到续期日"),
+            (dict(ends=now-60),"订阅已到期"),
+            (dict(week=None),"未返回 7D 额度"),
+            (dict(five=dict(left=100,reset=now)),"5h 已到重置时间"),
+            (dict(problem='<img src=x>'),"额度读取失败"),
+            (dict(status="error",reason="授权已失效"),"授权已失效"),
+            (dict(limited=True),"额度受限"),
+            (dict(disabled=True),"账号已停用"),
+            (dict(schedulable=False),"暂停调度"),
+            (dict(offline=True),"站点离线"),
+            (dict(duplicate=True),"同一账号有多条记录"),
+        ]:
+            send(view,dict(state,rows=[dict(one,**patch),two]))
+            assert reason in headerTip.get_attribute("title"),reason
+            assert not view.locator('.siteGroup img').count()
+        view.close()
     panel, main = frame(True), frame(False)
     send(panel, source)
     send(main, dict(event="ready", prefs=prefs, sites=sites, native=True, hasKey=True))

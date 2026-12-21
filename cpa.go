@@ -89,7 +89,7 @@ func (api *API) cpaRequest(ctx context.Context, method, endpoint string, payload
 	req.GetBody = nil
 	req.Header.Set("Authorization", "Bearer "+api.key)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "QuotaPort/1.0.0")
+	req.Header.Set("User-Agent", "QuotaPort/1.0.1")
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -390,7 +390,7 @@ func (api *API) testCPA(ctx context.Context) (string, error) {
 }
 
 func codexHeaders(ref cpaRef) (Fields, error) {
-	headers := Fields{"Authorization": "Bearer $TOKEN$", "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "QuotaPort/1.0.0 (macOS arm64)"}
+	headers := Fields{"Authorization": "Bearer $TOKEN$", "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "QuotaPort/1.0.1 (macOS arm64)"}
 	if ref.workspace != "" {
 		if strings.ContainsAny(ref.workspace, "\r\n$") {
 			return nil, errors.New("工作区信息无效")

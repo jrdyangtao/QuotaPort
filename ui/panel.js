@@ -44,13 +44,12 @@ function expandedView(r) {
         line(t>sec()?'卡片到期':'已过期',full(t))).join('');
     return `<section class="detail">
         ${line('账号',r.name)}
+        ${attentionDetail(r,state.notes)}
         ${r.site?line('站点',kindTitle(r)+' · '+(station(r.site)?.name||'')):''}
         ${line('套餐 / 状态',(r.plan||'OAuth')+' · '+rowStatus(r)[1])}
         ${kindOf(r)==='sub'?line('账号状态',accountText(r))+line('调度开关',routeText(r)):''}
         ${r.reason?line('状态说明',r.reason):''}
         ${r.retry>sec()?line(kindOf(r)==='cpa'?'CPA 下次重试':'临时限制至',full(r.retry)):''}
-        ${r.problem?'<p class="low">'+esc(r.problem)+'</p>':''}
-        ${r.shared||r.duplicate?'<p class="low">此账号与其他记录重复，合计只计一次。</p>':''}
         ${remoteUI.view(r,station(r.site),state.busy,state.demo)}
         ${meter('five')}${meter('week')}${weeklyDetail(r)}<hr>
         ${line('订阅到期',full(r.ends))}
@@ -68,8 +67,6 @@ function resetTime(w,label,format){
 function row(r) {
     const active=uid(r)===expanded,n=cardCount(r),site=station(r.site),due=cardDue(r);
     const [indicator,description]=rowStatus(r);
-    const status=indicator!=='normal'?description:r.unknown?'身份待确认':r.shared||r.duplicate?'重复账号':'';
-    const hint=r.offline&&site?timeLabel(site):'展开查看详情';
     const pct=k=>`<span class="pct ${quotaColor(r,k)}">${live(r,k)?fmt(r[k].left)+'%':'—'}</span>`;
     return `<article>
         <button class="grid row" aria-expanded="${active}" data-id="${esc(uid(r))}">
@@ -81,7 +78,7 @@ function row(r) {
           <span class="caption">
             ${resetTime(r.five,'5h',clock)}
             ${resetTime(r.week,'7D',short)}
-            ${status?`<span class="rowStatus" data-state="${indicator}" title="${esc(hint)}">${status}</span>`:''}
+            ${attentionTag(r,state.notes)}
           </span>
           ${weekRisk(r)?`<span class="riskLine ${forecastFor(r).Level}">${weekSummary(forecastFor(r))}</span>`:''}
           ${due.length?`<span class="expiryLine" title="最早到期 ${full(due[0])} · 还剩 ${dueText(due[0])}">${due.length} 张重置卡临期 · ${due.length>1?'最早 ':''}${short(due[0])} 到期</span>`:''}
