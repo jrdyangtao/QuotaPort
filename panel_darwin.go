@@ -40,6 +40,7 @@ type menuBar struct {
 	loaded                       bool
 	lastClosed                   time.Time
 	previousTitle                string
+	previousIcon                 *gauge
 }
 
 func (m *menuBar) install(delegate objc.ID) {
@@ -123,7 +124,21 @@ func (m *menuBar) publish(force bool) {
 	if m.item == 0 {
 		return
 	}
-	label := m.label(time.Now().Unix())
+	now := time.Now().Unix()
+	g := m.gauge(now)
+	if m.previousIcon == nil || *m.previousIcon != g {
+		data := class("NSData").Send(sel("alloc")).Send(sel("initWithBase64EncodedString:options:"), ns(g.icon()), uintptr(0))
+		img := class("NSImage").Send(sel("alloc")).Send(sel("initWithData:"), data)
+		if img != 0 {
+			img.Send(sel("setSize:"), size{W: 18, H: 18})
+			img.Send(sel("setTemplate:"), true)
+			m.item.Send(sel("button")).Send(sel("setImage:"), img)
+			img.Send(sel("release"))
+			m.previousIcon = &g
+		}
+		data.Send(sel("release"))
+	}
+	label := m.label(now)
 	if m.weekFlag() || m.cardFlag {
 		label += " ⚠"
 	}

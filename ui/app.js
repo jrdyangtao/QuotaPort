@@ -205,6 +205,7 @@ function schedule(){
 function setBusy(task){
     busy=task;
     for(const el of $('setup').querySelectorAll('button,input,select')){
+        if(el.closest('#updatePage'))continue;
         if(el.id==='platform'){el.disabled=!!busy||!!editing;continue}
         if(el.id==='cancel'||el.id==='login'||el.id==='abortSync')continue;
         el.disabled=!!busy;
@@ -232,8 +233,9 @@ function manager(){
 }
 function tab(name){
     if(name==='manager'&&!prefs.sites?.length)name='connect';
-    for(const id of ['manager','connect','appearance','general'])$(id).hidden=name!==id;
+    for(const id of ['manager','connect','appearance','general','updatePage'])$(id).hidden=name!==id;
     $('siteTab').classList.toggle('on',['manager','connect'].includes(name));
+    $('updateTab').classList.toggle('on',name==='updatePage');
     $('menuTab').classList.toggle('on',name==='appearance');
     $('generalTab').classList.toggle('on',name==='general');
     if(name==='manager'){confirmForget='';manager()}
@@ -321,6 +323,37 @@ $('general').onsubmit=e=>{
     setBusy('general');
     post({action:'general',minutes:Number($('minutes').value),noDedup:!$('dedup').checked});
 };
+$('updateTab').onclick=()=>{
+    tab('updatePage');
+    if(window.webkit?.messageHandlers?.quota)post({action:'updatesRead'});
+    else $('upStatus').textContent='请在 macOS 应用中检查更新';
+};
+function showUpdates(u){
+    $('upVersion').textContent='QuotaPort '+u.current.version+'  ·  Apple Silicon';
+    $('upTime').textContent=u.checked?'上次检查  '+new Date(u.checked*1000).toLocaleString('zh-CN',{hour12:false}):'尚未检查更新';
+    $('upStatus').textContent=u.message;
+    $('upOffer').hidden=!u.available;
+    $('upTitle').textContent='QuotaPort '+u.available;
+    $('upNotes').textContent=u.notes;
+    $('upCheck').textContent=u.busy?'处理中…':'检查更新';
+    for(const id of ['upPrefs','upCheck','upInstall','upSkip','upLater'])$(id).disabled=!u.supported||u.busy||!!u.armed;
+    $('upInstall').textContent=u.ready?'安装并重启…':'安装更新…';
+    const o=u.options;
+    $('upStartup').checked=o.startup;
+    $('upHours').value=String(o.hours);
+    $('upDownload').checked=o.download;
+    $('upQuit').checked=o.onQuit;
+    $('upQuit').disabled=!o.download;
+    $('upBeta').checked=o.beta;
+}
+$('upPrefs').onchange=()=>{
+    if(!$('upDownload').checked)$('upQuit').checked=false;
+    $('upQuit').disabled=!$('upDownload').checked;
+    post({action:'updatesSave',updateOptions:{startup:$('upStartup').checked,hours:Number($('upHours').value),
+        download:$('upDownload').checked,onQuit:$('upQuit').checked,beta:$('upBeta').checked}});
+};
+for(const k of ['Check','Install','Skip','Later'])$('up'+k).onclick=()=>post({action:'update'+k});
+for(const b of document.querySelectorAll('#updatePage [data-link]'))b.onclick=()=>post({action:'updateLink',link:b.dataset.link});
 $('menuTab').onclick=()=>{
     tab('appearance');
     if(window.webkit?.messageHandlers?.quota)post({action:'menuRead'});
@@ -380,6 +413,7 @@ window.receive = e => {
             if(!hasKey||sites.some(s=>s.missing))showSetup();
             if(hasKey&&!nativeScheduler)refresh('');
             break;
+        case 'updates':showUpdates(e.updates);break;
         case 'outlook':
             weekOutlook=e.outlook||{};
             expiringCards=e.expiring||{};

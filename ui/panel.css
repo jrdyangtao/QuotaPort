@@ -219,3 +219,5 @@ header,footer{flex:none}
     #quotaPanel{overflow-y:auto}
     #quotaPanel #list{flex:none;overflow:visible}
 }
+
+#panelUpdate{width:auto;padding:0 7px;font-size:11px;color:var(--good);border:1px solid var(--line);height:25px;border-radius:7px;font-weight:600}

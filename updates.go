@@ -34,6 +34,7 @@ type updatePrefs struct {
 	Later   int64         `json:"later"`
 }
 type updateState struct {
+	Armed bool `json:"armed"`
 	updatePrefs
 	Current   release.Version `json:"current"`
 	Available string          `json:"available"`

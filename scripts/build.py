@@ -106,6 +106,11 @@ with tempfile.TemporaryDirectory() as tmp:
                    version / "Updater.app", framework, app]:
         run("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
     run("codesign", "--verify", "--strict", "--deep", "--verbose=2", app)
+    for binary in [exe, version / "Sparkle", version / "Autoupdate",
+                   *version.glob("*.app/Contents/MacOS/*"),
+                   *version.glob("XPCServices/*.xpc/Contents/MacOS/*")]:
+        if subprocess.check_output(["lipo", "-archs", binary]).strip() != b"arm64":
+            raise ValueError(f"Expected only arm64 in {binary.name}")
     if os.getenv("GITHUB_ACTIONS") == "true":
         from smoke import smoke
         smoke(app)

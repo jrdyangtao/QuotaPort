@@ -75,7 +75,7 @@ with sync_playwright() as p:
                         dict(row,id=4,five=None,week=valid,cards=None)])
     page.evaluate("x=>window.receive(x)",sample)
     assert page.locator(".total").all_text_contents() == ["21.25%", "21.25%", "1 张"]
-    assert page.locator("img").count()==0 and page.input_value("#key")==""
+    assert page.locator("img:not(.logo)").count()==0 and page.input_value("#key")==""
     page.click("#sync")
     assert page.evaluate("payload.action") == "refresh"
     page.evaluate("window.receive({event:'failure',message:'401'})")

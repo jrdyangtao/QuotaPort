@@ -61,7 +61,7 @@
 <dialog id="setup">
   <button type="button" id="closeSetup" class="close" aria-label="关闭"><svg><use href="#x"/></svg></button>
   <div class="setupTitle"><img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><h1>QuotaPort 设置</h1><button type="button" id="abortSync" hidden>取消同步</button></div>
-  <nav id="tabs"><button id="siteTab" class="on">站点管理</button><button id="generalTab">通用设置</button><button id="menuTab">菜单栏与启动</button></nav>
+  <nav id="tabs"><button id="siteTab" class="on">站点管理</button><button id="generalTab">通用设置</button><button id="menuTab">菜单栏与启动</button><button id="updateTab">关于与更新</button></nav>
  <section id="manager" hidden>
    <div class="line"><h2>我的站点</h2><button class="primary" id="add">＋ 添加站点</button></div>
    <div id="legacyHint" hidden>
@@ -115,6 +115,28 @@
   <p id="generalMsg" role="status"></p>
   <button class="primary">保存设置</button>
  </form>
+ <section id="updatePage" hidden>
+  <div class="upRelease">
+   <div><strong id="upVersion">QuotaPort</strong><small id="upTime">Apple Silicon · macOS 13+</small></div>
+   <button class="primary" id="upCheck">检查更新</button>
+  </div>
+  <p role="status" id="upStatus"></p>
+  <section id="upOffer" hidden>
+   <strong id="upTitle"></strong><p id="upNotes"></p>
+   <div class="actions"><button id="upSkip">跳过此版本</button><button id="upLater">明天提醒</button><button class="primary" id="upInstall">安装更新…</button></div>
+  </section>
+  <fieldset id="upPrefs" disabled>
+   <label>启动时检查更新<input id="upStartup" type="checkbox"></label>
+   <label>自动检查间隔<select id="upHours">
+    <option value="1">每小时</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option>
+    <option value="24">每天</option><option value="0">关闭定时检查</option></select></label>
+   <label>后台下载并验证更新<input id="upDownload" type="checkbox"></label>
+   <label>退出应用时自动安装<input id="upQuit" type="checkbox"></label>
+   <label>接收测试版更新<input id="upBeta" type="checkbox"></label>
+  </fieldset>
+  <small>更新来自 GitHub。安装前会验签，并等待账号操作完成。</small>
+  <div class="upLinks"><button data-link="home">GitHub 仓库 ↗</button><button data-link="releases">版本记录 ↗</button><button data-link="issues">问题反馈 ↗</button></div>
+ </section>
  <form id="appearance" hidden>
   <label>菜单栏显示<select id="menuMode">
    <option value="icon">仅图标</option><option value="five" selected>图标 + 5h 总剩余</option>

@@ -22,14 +22,14 @@ type updateResult struct {
 // capture immutable request arguments and only send results back.
 type updateManager struct {
 	updateState
-	path, cache                          string
-	bar                                  *menuBar
-	web                                  objc.ID
-	native, controller                   objc.ID
-	results                              chan updateResult
-	item                                 release.Item
-	first, writing, pending, auto, armed bool
-	last                                 time.Time
+	path, cache                   string
+	bar                           *menuBar
+	web                           objc.ID
+	native, controller            objc.ID
+	results                       chan updateResult
+	item                          release.Item
+	first, writing, pending, auto bool
+	last                          time.Time
 }
 
 func (u *updateManager) start(delegate, web objc.ID, dir string, bar *menuBar) {
@@ -61,6 +61,9 @@ func (u *updateManager) start(delegate, web objc.ID, dir string, bar *menuBar) {
 		u.last = time.Now()
 	}
 	u.Message = "可手动检查更新"
+	if !u.Options.OnQuit && objc.Send[bool](u.native, sel("automaticallyDownloadsUpdates")) {
+		u.native.Send(sel("setAutomaticallyDownloadsUpdates:"), false)
+	}
 }
 func (u *updateManager) publish() {
 	if u.bar == nil {
@@ -68,6 +71,9 @@ func (u *updateManager) publish() {
 	}
 	postView(u.web, Fields{"event": "updates", "updates": u.updateState})
 	v := u.Available
+	if u.Armed {
+		v = ""
+	}
 	if u.hidden(u.item.Build, time.Now()) {
 		v = ""
 	}
@@ -82,7 +88,7 @@ func (u *updateManager) persist() {
 	}
 }
 func (u *updateManager) check() {
-	if !u.Supported || u.Busy || u.armed {
+	if !u.Supported || u.Busy || u.Armed {
 		return
 	}
 	u.first = false
@@ -172,10 +178,12 @@ func (u *updateManager) tick() {
 		}
 		return
 	}
-	if !u.pending && !u.Busy && !u.writing && !u.armed && u.due(now, u.first, u.last) {
+	if !u.pending && !u.Busy && !u.writing && !u.Armed && u.due(now, u.first, u.last) {
 		u.check()
 	}
-	u.first = false
+	if !u.writing {
+		u.first = false
+	}
 }
 func (u *updateManager) handle(r MenuRequest, panel bool) bool {
 	if panel && r.Action != "updateInstall" {
@@ -189,9 +197,12 @@ func (u *updateManager) handle(r MenuRequest, panel bool) bool {
 			class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("openURL:"), class("NSURL").Send(sel("URLWithString:"), ns(release.Project+link)))
 		}
 	case "updatesSave":
-		if !u.Busy && !u.armed && r.UpdateOptions != nil && r.UpdateOptions.valid() {
+		if !u.Busy && !u.Armed && r.UpdateOptions != nil && r.UpdateOptions.valid() {
 			old := u.Options
 			u.Options = *r.UpdateOptions
+			if old.OnQuit != u.Options.OnQuit {
+				u.native.Send(sel("setAutomaticallyDownloadsUpdates:"), u.Options.OnQuit)
+			}
 			u.Message = "更新设置已保存"
 			u.persist()
 			if old.Beta != u.Options.Beta || u.Available != "" && (old.Download != u.Options.Download || old.OnQuit != u.Options.OnQuit) {
@@ -202,13 +213,13 @@ func (u *updateManager) handle(r MenuRequest, panel bool) bool {
 			}
 		}
 	case "updateCheck":
-		if !u.Busy && !u.armed {
+		if !u.Busy && !u.Armed {
 			u.Skipped, u.Later = 0, 0
 			u.persist()
 			u.check()
 		}
 	case "updateSkip", "updateLater":
-		if u.Available != "" && !u.armed && !u.Busy {
+		if u.Available != "" && !u.Armed && !u.Busy {
 			u.pending = false
 			if r.Action == "updateSkip" {
 				u.Skipped = u.item.Build
@@ -267,7 +278,8 @@ func (u *updateManager) methods() []objc.MethodDef {
 			u.publish()
 		}},
 		{Cmd: sel("updater:willInstallUpdateOnQuit:immediateInstallationBlock:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID, _ objc.ID, _ objc.ID) bool {
-			u.armed = true
+			u.Armed = true
+			u.Busy = false
 			u.Ready = true
 			u.Message = "更新已就绪，将在退出时安装"
 			u.publish()
@@ -283,9 +295,9 @@ func (u *updateManager) methods() []objc.MethodDef {
 				} else {
 					u.Message = "更新未完成，请重试或查看发布页"
 					u.Ready = false
-					u.armed = false
+					u.Armed = false
 				}
-			} else if !u.armed && u.Message == "正在启动安装程序…" {
+			} else if !u.Armed && u.Message == "正在启动安装程序…" {
 				u.Message = "可稍后安装"
 			}
 			u.publish()

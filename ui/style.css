@@ -216,3 +216,19 @@ input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}se
     .groupRow{background:#2b3643}
     .groupRow:hover{background:#314358}
 }
+
+#tabs button{padding:0 5px;white-space:nowrap}
+.upRelease,.upLinks,#upPrefs label{display:flex;align-items:center;justify-content:space-between}
+.upRelease{padding:15px;border-radius:12px;background:#ecf7f5}
+.upRelease strong{font-size:14px}.upRelease small{margin:3px 0 0}
+.upRelease button{height:34px}
+#upStatus{padding:1px 2px 6px;color:var(--teal)}
+#upPrefs{border:none;padding:8px 1px 0;margin:0;border-top:1px solid var(--line)}
+#upPrefs label{margin:0;min-height:36px;font-size:13px}
+#upPrefs select{font-size:12px;height:29px}
+#upOffer{padding:13px;background:#f4f7fb;border-radius:10px;margin-bottom:12px}
+#upNotes{max-height:98px;overflow:auto;white-space:pre-line;font-size:12px}
+#upOffer .actions{margin-top:11px}
+#upOffer button{height:31px;font-size:12px}
+.upLinks{margin-top:15px;border-top:1px solid var(--line);padding-top:9px}
+.upLinks button{padding:0 3px;font-size:12px;color:var(--blue);border:0}

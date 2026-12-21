@@ -90,7 +90,10 @@ function row(r) {
     </article>`;
 }
 let tokenTab=false,usageRange='today',showAllActive=false,showRecent=false,previousHeight=0;
+$('panelUpdate').onclick=()=>ask('updateInstall');
 function render(){
+    $('panelUpdate').hidden=!state.update;
+    $('panelUpdate').title='查看并安装 QuotaPort '+(state.update||'');
     const badge=$('panelLiveBadge'),count=state.usage?.Paused||state.usage?.Error?0:state.sessions?.Active?.length||0;
     badge.textContent=count;badge.title=sessionCounts(state.sessions);badge.hidden=!count;
     badge.classList.toggle('awaiting',!!state.sessions?.Waiting);

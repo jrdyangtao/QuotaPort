@@ -206,7 +206,7 @@ with sync_playwright() as p:
     state.update(connected=True,demo=False,rows=edge)
     receive(panel,state)
     assert panel.locator(".summary strong").all_text_contents() == ["0%", "72%"]
-    assert panel.locator("img").count()==0
+    assert panel.locator("img:not(.logo)").count()==0
     assert panel.locator(".pct.none").count()==1
     assert panel.locator('[data-id="hk:106"] .resetTime').all_text_contents()==["5h：待刷新", "7D：—"]
     assert "读取异常" in panel.inner_text('[data-id="hk:107"]')
