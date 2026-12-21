@@ -1,0 +1,25 @@
+name: Check QuotaPort
+on:
+  push:
+    branches: [main]
+    paths: ['**.go', 'go.*', 'ui/**', 'scripts/**', 'testdata/**', 'docs/QuotaPort.icns']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test -count=1 ./...
+      - run: python3 scripts/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuotaPort-arm64
+          path: downloads/
+          retention-days: 5
