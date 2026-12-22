@@ -14,9 +14,17 @@
 
 打开安装包后按系统提示完成安装，在「应用程序」启动 QuotaPort。后续更新可在「设置 → 关于与更新」中完成，或在菜单栏点击「有更新」。
 
+## 菜单栏快捷面板
+
+<p><img src="docs/sites-attention.png" width="354" alt="浅色额度面板与到期提醒">　<img src="docs/menu-tokens.png" width="354" alt="深色 Token 面板与正在运行的会话"></p>
+
+面板跟随 macOS 浅色与深色外观。点击「全部站点」可按平台或站点筛选。账号下方可查看重置卡、到期提醒等信息，5h 和 7D 两列的时间分别表示对应窗口何时重置。将鼠标移到时间上可查看完整日期。
+
+切到「Token 用量」可查看本机用量。会话进行中优先显示当前活动和最近两条会话，空闲时显示项目或 Bot 排行。按 ⌘O 可打开对应的主窗口页面。文中截图均使用模拟数据。
+
 ## 启用或停用 Sub2API 账号
 
-1. 在菜单栏展开站点并点击账号，或在主界面点击账号行右侧的「启用」或「停用」。
+1. 在菜单栏展开站点并点击账号，或在主界面点击账号行右侧的启用开关。
 2. 核对站点和账号。未预先授权时，点击「授权本次并停用」或「授权本次并启用」。这项授权仅适用于本次操作，调度开关保持原状。
 3. 等待应用回读远程状态。若返回 403，请给本站的受限管理密钥添加 `accounts.status` 权限并核对账号范围。可在「操作记录」查看结果。
 
@@ -24,9 +32,9 @@
 
 将鼠标移到站点旁的橙色警告上，查看涉及的账号和提醒原因。点击「需关注」可筛选相关账号，展开账号即可查看全部原因和具体时间。一个账号有多种原因时只计一次。状态圆点显示账号可用性，绿色账号也可能有即将续期、订阅到期等提醒。
 
-[查看菜单栏示例](docs/sites-attention.png)
+## 主窗口
 
-## 日常使用
+宽窗口使用左侧导航，可直接切换站点。窗口缩窄后，导航移至顶部，可在站点下拉菜单切换。
 
 ![多站点的分组额度和账号明细，均为示例数据](docs/controls-dashboard.png)
 
@@ -71,7 +79,7 @@ go test -count=1 ./...
 python3 scripts/build.py
 ```
 
-构建脚本会下载固定版本的 Sparkle 并核对 SHA-256，输出文件位于 `downloads/`。浏览器回归测试使用 Python Playwright 和 Chromium，例如 `python3 scripts/updates_test.py`。首次运行前请安装相应依赖。
+构建脚本会下载固定版本的 Sparkle 并核对 SHA-256，输出文件位于 `downloads/`。浏览器回归测试使用 Python Playwright 和 Chromium，例如 `python3 scripts/appearance_test.py` 和 `python3 scripts/updates_test.py`。首次运行前请安装相应依赖。
 
 发布者请参阅[签名与发布步骤](release/README.md)。第三方许可证见 [purego](PUREGO-LICENSE)、[compress](COMPRESS-LICENSE) 和应用资源中的 SPARKLE-LICENSE。
 

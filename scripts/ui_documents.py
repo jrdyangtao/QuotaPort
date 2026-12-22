@@ -12,7 +12,7 @@ def document(panel):
     html = Path("ui/" + ("panel" if panel else "index") + ".html").read_text()
     css = Path("ui/" + ("panel" if panel else "style") + ".css").read_text()
     if not panel:
-        css += Path("ui/usage.css").read_text()
+        css += Path("ui/usage.css").read_text() + Path("ui/workspace.css").read_text()
     css += Path("ui/cards.css").read_text() + Path("ui/remote.css").read_text()
     return html.replace("%%ICON%%", base64.b64encode(Path("ui/icon.png").read_bytes()).decode()).replace("%%APP%%", js).replace("%%STYLE%%", css).replace("%%HASH%%", digest)
 

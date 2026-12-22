@@ -1,4 +1,4 @@
-/* The dot represents server status. Percentages retain their quota colors. */
+/* The status dot is independent of quota and billing alerts. */
 [data-state="normal"]{--stateColor:#109680}
 [data-state="limited"]{--stateColor:#eb792b}
 [data-state="paused"]{--stateColor:#d6a321}
@@ -29,7 +29,7 @@
 }
 
 
-/* Keep the two reset times aligned even when several issues coincide. */
+.attentionTag svg:not(.logo){width:12px;height:12px;margin:0 3px 2px 0;vertical-align:middle;stroke-width:2}
 .attentionTag{display:inline-block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;font-weight:550;padding:0 5px;border-radius:5px;background:#e597131a;color:var(--warn,var(--low))}
 .attentionDetail{margin:9px 0;padding:9px 11px;background:#e5971310;border-radius:8px;border:1px solid #de9a252e;overflow-wrap:anywhere}
 .attentionDetail strong{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--warn,var(--low))}

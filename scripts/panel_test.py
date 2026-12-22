@@ -91,14 +91,16 @@ with sync_playwright() as p:
         assert panel.locator(".row").evaluate_all("""rows=>rows.every(r=>{
             const box=e=>e.getBoundingClientRect(), caption=r.querySelector('.caption');
             const [five,week]=Array.from(r.querySelectorAll('.resetTime'),box);
-            return box(r).height<=54 && r.scrollWidth<=r.clientWidth &&
+            return box(r).height<=63 && r.scrollWidth<=r.clientWidth &&
                 caption.scrollWidth<=caption.clientWidth && five.right<week.left &&
                 five.top===week.top && week.right<=box(r.querySelector('.arrow')).left &&
                 box(r.querySelector('.pct')).bottom<=five.top &&
+                Math.abs(box(r.querySelectorAll('.pct')[0]).right-five.right)<1 &&
+                Math.abs(box(r.querySelectorAll('.pct')[1]).right-week.right)<1 &&
                 box(r.querySelector('.name')).bottom<=five.top;
         })""")
 
-    expected = ["5h：18:35", "7D：12/24 14:40"]
+    expected = ["18:35", "12/24 14:40"]
     assert panel.locator(".row").first.locator(".resetTime").all_text_contents() == expected
     assert "重置还剩" not in panel.inner_text("#list")
     check_reset_layout()
@@ -199,7 +201,7 @@ with sync_playwright() as p:
     assert panel.locator(".detail").count() == 0
     panel.click('[data-sort="week"]')
     assert panel.locator(".name b").first.text_content()=="Echo 开发"
-    panel.click('#sites [data-site=""]')
+    panel.select_option('#siteScope','')
     edge=[dict(rows[0],name="<img src=x>",five=dict(left=0,reset=now+600)),
           dict(rows[1],week=None,five=dict(left=97,reset=now-1),cards=None),
           dict(rows[2],problem="timeout",cards=None),dict(rows[3],duplicate=True)]
@@ -208,7 +210,7 @@ with sync_playwright() as p:
     assert panel.locator(".summary strong").all_text_contents() == ["0%", "72%"]
     assert panel.locator("img:not(.logo)").count()==0
     assert panel.locator(".pct.none").count()==1
-    assert panel.locator('[data-id="hk:106"] .resetTime').all_text_contents()==["5h：待刷新", "7D：—"]
+    assert panel.locator('[data-id="hk:106"] .resetTime').all_text_contents()==["待刷新", "—"]
     assert "读取异常" in panel.inner_text('[data-id="hk:107"]')
     assert "重复账号" in panel.inner_text('[data-id="hk:108"]')
     check_reset_layout()
@@ -220,8 +222,8 @@ with sync_playwright() as p:
     only_five = dict(rows[1], week=dict(left=13,reset=0), five=dict(left=20,reset=now+9*3600))
     receive(panel, dict(state,sites=long_sites,rows=[full,only_week,only_five]))
     assert panel.locator('[data-id="hk:107"] .resetTime').all_text_contents()==expected
-    assert panel.locator('[data-id="hk:105"] .resetTime').all_text_contents()==["5h：—",expected[1]]
-    assert panel.locator('[data-id="hk:106"] .resetTime').all_text_contents()==["5h：01:10","7D：—"]
+    assert panel.locator('[data-id="hk:105"] .resetTime').all_text_contents()==["—",expected[1]]
+    assert panel.locator('[data-id="hk:106"] .resetTime').all_text_contents()==["01:10","—"]
     assert "2026-12-21 01:10" in panel.locator('[data-id="hk:106"] .resetTime').first.get_attribute("title")
     assert panel.locator('[data-id="hk:107"] .ticket').inner_text()=="缓存 12"
     check_reset_layout()
@@ -259,16 +261,16 @@ with sync_playwright() as p:
     assert panel.locator(".summary strong").all_text_contents()==["—","—"]
     assert "缓存于" in panel.inner_text("#notice")
     assert "离线缓存" in panel.inner_text("#list")
-    panel.click('#sites [data-site=""]')
+    panel.select_option('#siteScope','')
     assert panel.locator(".summary strong").all_text_contents()==["86%","72%"]
     assert panel.locator('#stats b').all_text_contents()==['1','2']
     receive(panel,merged)
     assert panel.locator(".summary strong").all_text_contents()==["67%","72%"]
-    panel.click('#sites [data-site="@cpa"]')
+    panel.select_option('#siteScope','@cpa')
     assert panel.locator(".summary strong").all_text_contents()==["67%","—"]
     panel.click("#refreshBtn")
     assert panel.evaluate("events.at(-1)")==dict(action="refresh",site="@cpa")
-    panel.click('#sites [data-site=""]')
+    panel.select_option('#siteScope','')
     panel.select_option('#statistics','enabled')
     assert panel.evaluate("events.at(-1)")==dict(action="statistics",enabledOnly=True)
     receive(panel,dict(merged,enabledOnly=True,rows=[a,dict(b,excluded=True,disabled=True)]))
@@ -392,7 +394,7 @@ with sync_playwright() as p:
     receive(panel,dict(merged,sites=sites_many,rows=[]))
     assert panel.evaluate("document.documentElement.scrollWidth<=380")
     assert panel.locator("#sites").evaluate("e=>e.scrollWidth<=e.clientWidth")
-    assert panel.locator("#siteScope option").count()==31
+    assert panel.locator("#siteScope option").count()==32
     assert panel.locator("#list").evaluate("e=>e.scrollHeight>e.clientHeight")
     assert panel.locator(".groupRow").count()==30
     migration=frame(False)

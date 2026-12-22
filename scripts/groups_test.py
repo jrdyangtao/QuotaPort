@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         tip=headerTip.get_attribute("title")
         assert "ivy@example.com" in tip and "订阅将在 3 天内到期" in tip and "fern@" not in tip
         first=view.locator('[data-id="cpa:5"]')
-        assert first.locator('.attentionTag').inner_text()=="订阅将到期"
+        assert first.locator('.attentionTag').inner_text()=="订阅 12/23 到期"
         assert not view.locator('[data-id="cpa:6"] .attentionTag').count()
         assert first.locator('.attentionTag').evaluate('el=>el.scrollWidth<=el.clientWidth')
         if compact:
@@ -209,7 +209,7 @@ with sync_playwright() as pw:
         p.click(header.format("us"))
         assert p.locator(selector).evaluate("e=>e.scrollTop")==0
     send(panel,source)
-    panel.click('#sites [data-site="@cpa"]')
+    panel.select_option('#siteScope','@cpa')
     panel.click('#foldAll')
     assert panel.evaluate("events.filter(e=>e.action==='foldSites').at(-1).siteIDs")==['cpa']
     assert not errors,errors

@@ -15,9 +15,9 @@ function summary(rows,k) {
     const average=good.length?sum/good.length:0;
     const amount=good.length?fmt(sum):'—';
     return `<div class="summary" title="${good.length} / ${rows.length} 个账号计入">
-        <div class="line">${icon(k==='five'?'clock':'cal')}${k==='five'?'5h':'7d'} 剩余额度合计</div>
-        <strong class="${amount.length>7?'wide':''}">${amount}${good.length?'<small>%</small>':''}</strong>
-        <div class="mini">${bar(average)}平均 ${good.length?Math.round(average)+'%':'—'}</div></div>`;
+        <div class="line">${icon(k==='five'?'clock':'cal')}${k==='five'?'5h':'7D'} 剩余合计</div>
+        <div class="amount"><strong class="${amount.length>7?'wide':amount.length>5?'medium':''}">${amount}${good.length?'<small>%</small>':''}</strong>
+        <span>平均 ${good.length?Math.round(average)+'%':'—'}</span></div>${bar(average)}</div>`;
 }
 function ordered(rows) {
     if(sort==='server')return rows;
@@ -62,23 +62,25 @@ function resetTime(w,label,format){
     const t=w?.reset,stale=t&&t<=sec();
     const text=!t?'—':stale?'待刷新':format(t);
     const detail=!w?'无可用读数':!t?'重置时间未知':full(t)+(stale?' · 已到重置时间':'');
-    return `<span class="resetTime" title="${label} 重置 · ${detail}">${label}：${text}</span>`;
+    return `<span class="resetTime" title="${label} 重置 · ${detail}" aria-label="${label} 重置 ${text}">${text}</span>`;
 }
 function row(r) {
-    const active=uid(r)===expanded,n=cardCount(r),site=station(r.site),due=cardDue(r);
+    const active=uid(r)===expanded,n=cardCount(r),due=cardDue(r);
     const [indicator,description]=rowStatus(r);
     const pct=k=>`<span class="pct ${quotaColor(r,k)}">${live(r,k)?fmt(r[k].left)+'%':'—'}</span>`;
+    const alert=attentionTag(r,state.notes);
+    const ticket=n?`<span class="ticket" title="${r.cards.cached?'缓存 · ':''}重置卡 ${n} 张">${icon('ticket')}${r.cards.cached?'缓存 ':''}${alert?n:'重置卡 '+n+' 张'}</span>`:'';
+    const label=[r.plan?r.plan[0].toUpperCase()+r.plan.slice(1):'',indicator==='normal'?'已启用':description].filter(Boolean).join(' · ');
     return `<article>
         <button class="grid row" aria-expanded="${active}" data-id="${esc(uid(r))}">
           <span class="name">
            <span class="dot" data-state="${indicator}" title="${description}"></span><b title="${esc(r.name)}">${esc(r.name)}</b>
-           ${n?'<span class="ticket">'+icon('ticket')+(r.cards.cached?'缓存 ':'')+n+'</span>':''}
           </span>
           ${pct('five')}${pct('week')}
           <span class="caption">
+            <span class="infoLine">${alert}${ticket}${alert||ticket?'':esc(label)}</span>
             ${resetTime(r.five,'5h',clock)}
             ${resetTime(r.week,'7D',short)}
-            ${attentionTag(r,state.notes)}
           </span>
           ${weekRisk(r)?`<span class="riskLine ${forecastFor(r).Level}">${weekSummary(forecastFor(r))}</span>`:''}
           ${due.length?`<span class="expiryLine" title="最早到期 ${full(due[0])} · 还剩 ${dueText(due[0])}">${due.length} 张重置卡临期 · ${due.length>1?'最早 ':''}${short(due[0])} 到期</span>`:''}
@@ -108,36 +110,35 @@ function render(){
     if(!sites.some(t=>matchesScope(t,scope)))scope='';
     const selected=sites.filter(t=>matchesScope(t,scope));
     const rows=scopedRows(s.rows||[],scope),unique=aggregate(rows);
-    const here=station(scope),many=sites.length>1;
+    const here=station(scope);
     const failed=selected.filter(t=>t.error);
     const visible=selected.filter(online).length;
-    $('sites').hidden=!many;
-    const picker=[{id:'',name:'全部'},...platforms(sites)].map(t=>
-        `<button data-site="${esc(t.id)}" aria-pressed="${scope===t.id}">${esc(t.name)}</button>`).join('')+
-        `<label class="sitePicker ${here?'selected':''}" title="${esc(here?.name||'选择单个站点')}">
-            ${here?siteBadge(here):'选择站点'}${icon('chev')}
-            <select id="siteScope" aria-label="选择站点">
-                <option value="">全部站点</option>
-                ${sites.map(t=>`<option value="${esc(t.id)}" ${scope===t.id?'selected':''}>${esc(t.name)} · ${kindName(t)}</option>`).join('')}
-            </select></label>`;
-    if(picker!==$('sites')._picker){
-        $('sites').innerHTML=picker;
-        $('sites')._picker=picker;
+    const choices=[{id:'',name:'全部站点'},...platforms(sites),...sites];
+    const picker=choices.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}${t.id&&!platformScope(t.id)?' · '+kindName(t):''}</option>`).join('');
+    if(picker!==$('siteScope')._picker){
+        $('siteScope').innerHTML=picker;
+        $('siteScope')._picker=picker;
     }
+    $('siteScope').disabled=sites.length<2&&!scope;
+    $('siteScope').value=scope;
+    $('siteLabel').textContent=choices.find(t=>t.id===scope).name;
+    $('sites').title=$('siteLabel').textContent;
     const known=unique.filter(r=>r.cards&&!r.cards.cached);
     const n=known.reduce((a,r)=>a+cardCount(r),0);
-    const status=s.busy?'正在同步 '+s.progress:(s.demo?'演示数据 · ':'')+(here?timeLabel(here):many?visible+'/'+selected.length+' 站点在线'+(s.at?' · '+clock(s.at)+' 更新':''):s.at?'更新于 '+clock(s.at):s.connected?'已连接':'未连接');
+    const status=s.busy?'正在同步 '+s.progress:s.demo?'演示数据':failed.length?visible+'/'+selected.length+' 站点在线':
+        here?timeLabel(here):s.at?clock(s.at)+' 更新':s.connected?'已连接':'未连接';
+    $('status').title=(s.demo?'演示数据 · ':'')+visible+'/'+selected.length+' 站点在线'+(s.at?' · '+clock(s.at)+' 更新':'');
     $('status').innerHTML=`<span class="dot ${s.message||failed.length?'low':s.connected?'good':s.demo?'low':'unknown'}"></span>${esc(status)}`;
     $('refreshBtn').disabled=!!s.busy;
     $('refreshBtn').classList.toggle('busy',!!s.busy);
     $('refreshBtn').title=s.connected?(here?'刷新本站':scope?'刷新平台':'刷新所有账号'):'连接站点';
     $('totals').innerHTML=summary(unique,'five')+summary(unique,'week');
-    $('stats').innerHTML=`<span class="meta">${icon('person')}<b>${unique.length}</b> 个账号</span>
-        <select id="statistics" aria-label="统计范围" title="切换所有视图的统计范围" ${s.busy||!s.connected?'disabled':''}>
-            <option value="all">全部账号</option><option value="enabled">仅启用账号</option><option value="routing">仅调度中账号</option>
-        </select>
-        <span class="meta">${icon('ticket')}重置卡 <b>${known.length?n:'—'}</b> 张</span>`;
-    $('statistics').value=statisticsMode();
+    const selection=statisticsMode();
+    const qualifier=selection==='enabled'?'仅启用':selection==='routing'?'调度中':'个账号';
+    $('statLabel').innerHTML=`<b>${unique.length}</b> ${qualifier}`;
+    $('statistics').disabled=!!s.busy||!s.connected;
+    $('statistics').value=selection;
+    $('tickets').textContent=known.length?n:'—';
     const missing=unique.filter(r=>!live(r,'five')||!live(r,'week')).length;
     const parts=[];
     if(s.foldSaveFailed)parts.push('站点折叠状态未能保存，当前会话仍然生效');
@@ -152,7 +153,7 @@ function render(){
     $('notice').hidden=!parts.length;
     document.querySelectorAll('[data-sort]').forEach(b=>{
         b.classList.toggle('sorted',sort===b.dataset.sort);
-        b.textContent=(b.dataset.sort==='five'?'5h':'7d')+(sort===b.dataset.sort?(direction===1?' ↑':' ↓'):'');
+        b.textContent=(b.dataset.sort==='five'?'5h 剩余':'7D 剩余')+(sort===b.dataset.sort?(direction===1?' ↑':' ↓'):'');
     });
     const risks=riskCount(rows),due=dueCount(rows);
     const issues=rows.filter(r=>needsAttention(r,s.notes));
@@ -168,7 +169,7 @@ function render(){
     $('weekStrip').innerHTML=`<b>周额度提醒 · ${risks} 个账号</b><span>${onlyRisk?'显示全部':'只看提醒'} ›</span>`;
     $('issues').hidden=!issues.length&&!onlyIssues;
     $('issues').setAttribute('aria-pressed',String(onlyIssues));
-    $('issues').textContent=onlyIssues?'显示全部':'需关注 '+issues.length;
+    $('issues').innerHTML=warningIcon+(onlyIssues?'显示全部':'需关注 '+issues.length);
     const list=onlyIssues?issues:onlyCards?rows.filter(cardRisk):onlyRisk?rows.filter(weekRisk):rows;
     quotaList.render({sites,scope,rows,list:ordered(list),key:quotaFilter,notes:s.notes,row,
         showSites:!!(s.connected||s.busy||s.demo||rows.length),
@@ -190,10 +191,6 @@ for(const [id,key] of [['cardStrip','cards'],['weekStrip','week'],['issues','iss
 function setSiteScope(id){
     scope=id;quotaFilter='';expanded=null;$('list').scrollTop=0;render();
 }
-$('sites').onclick=e=>{
-    const b=e.target.closest('[data-site]');
-    if(b)setSiteScope(b.dataset.site);
-};
 $('sites').onchange=e=>{if(e.target.id==='siteScope')setSiteScope(e.target.value)};
 $('stats').onchange=e=>{
     if(e.target.id==='statistics'&&state.connected&&!state.busy&&!state.demo)
@@ -223,6 +220,7 @@ $('quit').onclick=()=>ask('quit');
 document.addEventListener('keydown',e=>{
     if($('cardDialog').open)return;
     if(e.key==='Escape')ask('close');
+    if(e.metaKey&&e.key==='o'){e.preventDefault();$('dashboard').click();return}
     if(e.metaKey&&e.key==='q')ask('quit');
     if(e.metaKey&&e.key==='r'&&tokenTab){e.preventDefault();ask('usageRefresh');return}
     if(e.metaKey&&e.key==='r'&&!state.busy&&state.connected){e.preventDefault();ask('refresh')}
@@ -311,12 +309,15 @@ function sessionEntry(v){
     const running=v.State!=='recent',wait=v.State==='waiting';
     const age=running?(wait?'等待输入':v.Started?'本轮 '+sessionAge(v.Started,true):'运行中'):sessionAge(v.Last);
     const context=sessionContext(v)||'<span class="contextUnknown" title="日志未提供上下文容量">—</span>';
+    const name=esc(sessionName(v)),branch=v.ChatTitle?`<span class="sChat">${esc(v.ChatTitle)}</span>`:'';
+    const hasActivity=wait||v.Quiet||v.Activity||v.File||v.Calls||v.Agents||v.TurnTokens;
+    const glyph=running?(v.Tool?.toLowerCase().includes('claude')?'code':'terminal'):'chat';
     return `<button class="panelSession ${v.State}" title="${sessionHint(v)}" data-open-session="${esc(v.ID)}">
-      <i></i><span class="sTitle">${esc(sessionName(v))}<small>${v.Bot?'Orca':esc(v.ID.slice(0,5))}</small></span>
+      <i class="${glyph}">${icon(glyph)}</i>
+      <span class="sTitle"><span>${name}</span>${branch}</span>
       <span class="sAge" data-started="${v.Started||0}" data-last="${v.Last}">${age}</span>
       <b title="会话累计 Token">${v.Tokens?compactTokens(v.Tokens):'待计数'}</b>
-      ${v.ChatTitle?`<span class="sChat">${esc(v.ChatTitle)}</span>`:''}
-      ${running?`<span class="sDetail"><span class="sModel">${esc(v.Tool)} · ${esc(sessionModel(v))}</span>${context}</span>`:''}${turnProgress(v)}</button>`;
+      ${running?`<span class="sDetail"><span class="sModel">${esc(sessionModel(v)||v.Tool)}</span>${context}</span>`:''}${hasActivity?turnProgress(v):''}</button>`;
 }
 // Match the chart to the snapshot's local calendar, including weeks that
 // straddle a month or year. The entire column is a target, even at zero.
@@ -326,7 +327,7 @@ function sparkChart(x){
     const columns=x.Chart.map((v,i)=>{
         let tick='',label,future=false;
         if(usageRange==='today'){
-            if(i%3===0)tick=i+'时';
+            if(i%4===0)tick=pad(i);
             label=hourRange(i);
             future=x.Start+'T'+pad(i)+':00'>now;
         }else if(usageRange==='all'){
@@ -351,7 +352,7 @@ function sparkChart(x){
             <span class="sparkTick">${tick}</span>
             <span class="sparkTip" aria-hidden="true">${label}<b>${value}</b></span></span>`;
     }).join('');
-    return `<div class="spark" role="group" aria-label="Token 用量趋势">${columns}</div>`;
+    return `<div class="spark" data-period="${usageRange}" role="group" aria-label="Token 用量趋势">${columns}</div>`;
 }
 function focusColumn(cell){
     cell.parentElement.querySelector('[tabindex="0"]').tabIndex=-1;
@@ -367,7 +368,9 @@ $('tokenPanel').addEventListener('keydown',e=>{
 });
 function renderTokens(animate=true){
     const p=state.usage,x=p?.Windows?.[usageRange];
-    $('status').textContent=p?.Error?'读取失败':!p?'正在建立索引…':p.Paused?'本机监测已暂停':'本机日志 · '+clock(p.At)+' 更新';
+    const localStatus=p?.Error?'读取失败':!p?'正在建立索引…':p.Paused?'本机监测已暂停':clock(p.At)+' 更新';
+    $('status').title='本机日志 · '+localStatus;
+    $('status').innerHTML=`<span class="dot ${p?.Error||p?.Paused?'low':p?'good':'unknown'}"></span>${localStatus}`;
     $('refreshBtn').disabled=!!p?.Paused;
     $('refreshBtn').classList.remove('busy');
     $('refreshBtn').title='刷新本机用量';
@@ -377,32 +380,35 @@ function renderTokens(animate=true){
     const active=[...(f.Active||[])].sort((a,b)=>Number(b.State==='waiting')-Number(a.State==='waiting')||b.Last-a.Last);
     const recent=(f.Recent||[]).slice(0,5);
     if(active.length<=3)showAllActive=false;
-    if(!recent.length)showRecent=false;
+    const preview=active.length?2:0;
+    const canExpand=recent.length>preview;
+    if(!canExpand)showRecent=false;
 
     if(x){
         const percent=x.In?fmt(x.Cached/x.In*100)+'%':'—',total=fmt(x.Total);
         // Reserve room for details without shifting the total on hover.
-        const totalSize=Math.min(28,Math.round(310/total.length));
-        updateSection('tokenSummary',`<nav aria-label="用量时间范围">${Object.entries(periods).map(([k,v])=>`<button data-range="${k}" class="${k===usageRange?'on':''}" aria-pressed="${k===usageRange}">${v}</button>`).join('')}</nav>
-        <div class="tHero"><div class="line"><span>${periods[usageRange]} Token</span><small>${usageRange==='all'?fmt(x.Requests)+' 次请求':prev[usageRange]+' '+tokenChange(x.Total,x.Previous)}</small></div>
-        <strong style="font-size:${totalSize}px">${total}</strong>${sparkChart(x)}</div>
-        <div class="tMeta">
+        const totalSize=Math.min(32,Math.floor(350/total.length));
+        updateSection('tokenSummary',`<div class="line tPicker">Token 用量<nav aria-label="用量时间范围">${Object.entries(periods).map(([k,v])=>`<button data-range="${k}" class="${k===usageRange?'on':''}" aria-pressed="${k===usageRange}">${v}</button>`).join('')}</nav></div>
+        <div class="tHero"><div class="line"><strong style="font-size:${totalSize}px">${total}</strong><small>${usageRange==='all'?fmt(x.Requests)+' 次请求':prev[usageRange]+' <b>'+tokenChange(x.Total,x.Previous)+'</b>'}</small></div>
+        ${sparkChart(x)}</div>
+        <div class="tMeta" ${active.length?'hidden':''}>
           <span>输入<b>${compactTokens(x.In)}</b></span><span>输出<b>${compactTokens(x.Out)}</b></span>
           <span title="读取 ${fmt(x.Cached)} Token">缓存命中<b>${percent}</b></span><span title="${x.Missing?fmt(x.Missing)+' Token 未计价':'API 等值估算'}">等值费用<b>${esc(tokenPrice(x,p))}</b></span></div>`);
     }else updateSection('tokenSummary',`<div class="tBlank">${esc(p?.Error||'正在读取本机会话…')}</div>`);
 
     const counts=[f.Running?`<span class="good">${f.Running} 运行中</span>`:'',f.Waiting?`<span class="low">${f.Waiting} 等待输入</span>`:''].filter(Boolean).join(' · ');
     const more=active.length>3?`<button id="activeToggle" aria-expanded="${showAllActive}" aria-controls="activeList">${showAllActive?'收起':'展开其余 '+(active.length-3)+' 个'}${icon('chev')}</button>`:'';
-    updateSection('activeGroup',active.length?`<div class="tTitle">当前会话<small>${counts}</small></div>
+    updateSection('activeGroup',active.length?`<div class="tTitle"><span class="activeTitle">当前会话 <b>${active.length}</b></span><small>${f.Waiting?counts:'用量 / 上下文'}</small></div>
        <div class="panelSessions" id="activeList">${(showAllActive?active:active.slice(0,3)).map(sessionEntry).join('')}</div>${more}`:'',animate);
 
     const projects=(x?.Top||[]).slice(0,5).map((r,i)=>`<div class="tRank"><i style="background:${r.Color||usageColors[i]}"></i><span title="${esc(r.Name)}">${esc(r.Name)}</span><b>${compactTokens(r.Tokens)}</b><small>${x.Total?(r.Tokens/x.Total*100).toFixed(1):'0.0'}%</small></div>`).join('');
-    updateSection('projectRank',x?`<div class="tTitle">${p?.ByBot?'Bot 用量排行':'项目排行'}<small>占总用量</small></div>${projects||'<div class="tBlank">当前范围暂无项目记录</div>'}`:'');
+    updateSection('projectRank',x&&!active.length?`<div class="tTitle">${p?.ByBot?'Bot 用量排行':'项目排行'}<small>占总用量</small></div>${projects||'<div class="tBlank">当前范围暂无项目记录</div>'}`:'');
 
     $('recentGroup').hidden=!recent.length;
     $('recentToggle').setAttribute('aria-expanded',String(showRecent));
-    updateSection('recentToggle',`<span>最近会话 <small>${recent.length}</small></span><span>${showRecent?'收起':'展开'}${icon('chev')}</span>`);
-    updateSection('recentList',showRecent?recent.map(sessionEntry).join(''):'',animate);
+    $('recentToggle').disabled=!canExpand;
+    updateSection('recentToggle',`<span>最近会话 <small>${recent.length}</small></span>${canExpand?`<span>${showRecent?'收起':'查看全部'}${icon('chev')}</span>`:''}`);
+    updateSection('recentList',(showRecent?recent:recent.slice(0,preview)).map(sessionEntry).join(''),animate);
     reportHeight();
 }
 setInterval(()=>{

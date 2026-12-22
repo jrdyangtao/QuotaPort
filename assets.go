@@ -34,6 +34,9 @@ var common string
 //go:embed ui/app.js
 var js string
 
+//go:embed ui/workspace.css
+var workspaceCSS string
+
 //go:embed ui/usage.js
 var usageJS string
 
@@ -49,7 +52,7 @@ var panelCSS string
 //go:embed ui/panel.js
 var panelJS string
 
-func document() string      { return inline(html, css+usageCSS, js+usageJS) }
+func document() string      { return inline(html, css+usageCSS+workspaceCSS, js+usageJS) }
 func panelDocument() string { return inline(panelHTML, panelCSS, panelJS) }
 func inline(html, css, js string) string {
 	js = common + cardsJS + remoteJS + js

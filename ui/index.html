@@ -19,20 +19,53 @@
  <symbol id="sort" viewBox="0 0 24 24"><path d="m8 8 4-4 4 4m-8 8 4 4 4-4"/></symbol>
  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+ <symbol id="gauge" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 1-6.5-6.5M12 12l8-8"/><circle cx="12" cy="12" r="2"/></symbol>
+ <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+ <symbol id="folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="trend" viewBox="0 0 24 24"><path d="M3 3v17h18M6 14l4-5 5 3 6-7"/></symbol>
+ <symbol id="world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18"/></symbol>
+ <symbol id="recents" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></symbol>
 </svg>
 <header>
- <img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><b>QuotaPort</b>
- <nav id="pages" aria-label="主界面"><button data-page="quota" class="on">账号额度</button><button data-page="tokens">Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects">项目统计</button><button data-page="history">历史趋势</button></nav>
+ <aside id="sidebar">
+ <div class="wordmark">
+ <img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><b>QuotaPort</b></div>
+ <span class="sectionLabel">概览</span>
+ <nav id="pages" aria-label="主界面"><button data-page="quota" class="on"><svg aria-hidden="true"><use href="#gauge"/></svg>账号额度</button><button data-page="tokens"><svg aria-hidden="true"><use href="#pulse"/></svg>Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects"><svg aria-hidden="true"><use href="#folder"/></svg>项目统计</button><button data-page="history"><svg aria-hidden="true"><use href="#trend"/></svg>历史趋势</button></nav>
+ <div id="siteNav">
+  <div class="sectionLabel">站点</div>
+  <div id="siteLinks"></div>
+ </div>
+ <div class="sideBottom">
+  <div class="historyLink"><svg aria-hidden="true"><use href="#recents"/></svg><button id="cardHistoryBtn" title="操作记录" type="button">操作记录</button></div>
+  <button id="settings" title="站点与偏好设置 ⌘," aria-label="站点与偏好设置"><svg><use href="#gear"/></svg><span>设置</span></button>
+ </div>
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 187" class="shore art" aria-hidden="true">
+<defs><linearGradient id="swell" x1="0" y1="0" x2=".26" y2=".95"><stop stop-color="#6699b9" stop-opacity=".38"/><stop offset="1" stop-color="#3c8293" stop-opacity=".02"/></linearGradient><linearGradient id="sun" x1=".5" y1="0" x2=".5" y2="1"><stop stop-color="#ffda9d"/><stop offset="1" stop-color="#ffeae0" stop-opacity=".2"/></linearGradient></defs>
+<path fill="url(#sun)" d="M136 109a31 31 0 1 1 62 0Z"/>
+<path d="M0 67L11 62 35 69 52 72 72 82 94 85 111 92 129 93 153 101 185 99 216 88V139H0Z" fill="#bad5e5" opacity=".55"/>
+<path d="M0 74L19 73 38 81 69 84 84 91 98 96 129 101 143 106 169 109 194 108 216 100V144H0Z" fill="#aac8dd"/>
+<path d="M0 110H216V187H0Z" fill="#d5e8ef"/><path d="M0 115H216V187H0Z" fill="url(#swell)"/>
+<path d="M111 119h78m-36 4h80m-95 6h22m-11 5h44m-16 7h38m-97 1h34m1 6h23m-108 13h111m-30 9h78" stroke="white" stroke-width="1.4" opacity=".6"/>
+<g stroke="#7098b0" stroke-width="1.35" stroke-linecap="round" fill="none"><path d="M94 57q4-2 8 1 0-4 6-5m11-11q4 0 7 3 2-3 7-3m-14 24q2-1 5 1 0-3 4-4"/></g>
+<g transform="translate(53 45)"><path d="M0 57L5 19H15L20 57Z" fill="#f7fbfd"/><path d="M14 19L18 57H10L11 19Z" fill="#a4c5d8"/><path d="M4 28h12l1 7H3Z" fill="#548697"/><path d="M1 15h18v4H1zm3-8 6-6 6 6z" fill="#37677c"/><path d="M5 8h10v7H5Z" fill="#ffe1a2" stroke="#50748f" stroke-width="1.6"/><path d="M10 0v3m0 40v10" stroke="#50748f" stroke-width="2.7"/><path d="M2 11v4h16v-4" stroke="#50748f" stroke-width="1" fill="none"/></g>
+<path d="M0 86L16 90 23 94 38 94 44 98 68 97 76 99 88 100 92 106 105 109 114 117 134 121 91 123 49 122 15 130 0 126Z" fill="#8cb1c1"/>
+<path d="M0 91L28 100 63 101 65 105 84 109 88 118 103 125 81 127 64 134 44 134 38 139 0 143Z" fill="#709cae"/>
+<path d="M0 99L23 106 34 116 53 119 62 126 55 130 29 133 30 144 0 152Z" fill="#517b92"/>
+<path d="M0 143Q72 125 136 153T233 149V200H0Z" fill="#c6e0e9"/>
+<path d="M0 154Q44 180 121 159T240 163V205H0Z" fill="#b4d6e4"/>
+<path d="M0 174Q54 148 119 173T241 177V199H0Z" fill="#96bdcf"/></svg>
+ </aside>
+ <h1 id="pageTitle">账号额度</h1>
+ <div class="grow"></div>
+ <span id="connection"><i></i><span id="server">未连接</span></span>
+ <span id="updated" aria-live="polite"></span>
  <select id="scope" aria-label="站点范围" hidden></select>
  <select id="statistics" aria-label="统计范围" title="仅改变合计，所有账号仍可查看"><option value="all">全部账号</option><option value="enabled">仅启用账号</option><option value="routing">仅调度中账号</option></select>
- <span id="connection"><i></i><span id="server">未连接</span></span>
- <div class="grow"></div>
  <span id="localStatus" hidden></span>
  <button id="scanUsage" title="刷新本机用量 ⌘R" hidden><svg><use href="#refresh"/></svg>刷新</button>
  <button id="usagePrefs" title="用量设置" hidden><svg><use href="#gear"/></svg>用量设置</button>
- <span id="updated" aria-live="polite"></span>
  <button id="sync" title="刷新当前范围 ⌘R"><svg><use href="#refresh"/></svg><span>刷新</span></button>
- <button id="settings" title="站点与偏好设置 ⌘," aria-label="站点与偏好设置"><svg><use href="#gear"/></svg></button>
 </header>
 <main id="quotaPage">
  <section id="overview" aria-label="所有账号合计"></section>
@@ -45,7 +78,7 @@
   </div>
   <div class="grid head" id="sorters"></div>
   <section id="rows"></section>
-  <footer><svg><use href="#info"/></svg><span id="foot"></span><div class="grow"></div><button id="cardHistoryBtn" type="button">操作记录</button><span id="interval"></span></footer>
+  <footer><svg><use href="#info"/></svg><span id="foot"></span><div class="grow"></div><span id="interval"></span></footer>
  </section>
 </main>
 <section id="usagePage" hidden>

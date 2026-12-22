@@ -39,7 +39,7 @@ nav button{height:27px;padding:0 12px;border-radius:6px;color:#627285;font-size:
 .row{width:100%;height:clamp(62px,calc((100vh - 414px) / 5),88px);border:0;border-radius:0;text-align:left;border-bottom:1px solid #edf1f5;font-size:14px;outline-offset:-3px}
 .row:hover{background:#f8fbfd}.row:last-child{border-bottom:0}
 .row>svg{color:#9aa9bb}.row>div,.account>div{min-width:0}
-.account{gap:11px}.avatar{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:11px;font-size:15px;font-weight:600;background:#e1f3f1;color:#148879}
+.account{gap:11px}.avatar{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:50%;font-size:14px;font-weight:600;background:#e1f3f1;color:#148879}
 .c1{color:#536dc4;background:#e8edff}.c2{color:#8a64c4;background:#f1eafd}.c3{color:#c07834;background:#fff0db}.c4{color:#427ca2;background:#e3f0fb}
 .account strong{font-size:14px;display:block;font-weight:600}.sub{display:flex;gap:6px;align-items:center;margin-top:5px;line-height:17px}.sub i{height:6px;width:6px;margin-left:2px}
 .plan{padding:0 6px;background:#f0f3f7;border-radius:4px;font-size:11px;font-weight:550;color:#56687b;max-width:84px}
@@ -85,7 +85,9 @@ input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}se
 #appearance input:disabled{opacity:.5}
 #saveMenu{width:100%;margin-top:12px}
 .row .tone-good{--color:var(--teal)}.row .tone-mid{--color:var(--blue)}.row .tone-low{--color:var(--warn)}.row .tone-none{--color:var(--red)}
-.row .meter b{color:var(--color)}.row .stale .meter b{color:var(--muted)}
+.row :is(.tone-low,.tone-none) .meter b{color:var(--color)}
+.row .five:not(.low) .track div{background:var(--teal)}
+.row .week:not(.low) .track div{background:var(--blue)}.row .stale .meter b{color:var(--muted)}
 @media(prefers-color-scheme:dark){
  :root{color-scheme:dark;--ink:#e9eff7;--muted:#a3b4c8;--line:#353e49;--teal:#56cfb8;--blue:#86aaff;--warn:#ffb45b;--red:#ff7979}
  body{background:#171c22}
@@ -149,8 +151,13 @@ input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}se
 
 
 #accounts.management .grid{grid-template-columns:minmax(0,1.45fr) 1.14fr 1.14fr 1fr .65fr 42px;gap:clamp(10px,2vw,33px)}
-.rowAction{color:var(--teal);border:1px solid var(--line);border-radius:6px;padding:5px 7px;line-height:16px;font-size:12px;text-align:center}
-.rowAction:hover{border-color:currentColor}
+/* The switch opens the existing confirmation dialog. Its position changes
+   only after a confirmed remote read, never on pointer down. */
+.rowAction{position:relative;display:flex;align-items:center;width:32px;height:19px;padding:2px;background:#98a6b7;border-radius:20px;justify-self:end}
+.rowAction.on{background:#10ac90;justify-content:flex-end}
+.rowAction:before{content:'';height:15px;width:15px;border-radius:50%;background:white;box-shadow:0 1px 3px #12274636}
+.rowAction span{position:absolute;clip-path:inset(50%);white-space:nowrap}
+.rowAction:hover{box-shadow:0 0 0 4px #11a58e21}
 @media(max-width:1040px){#accounts.management .grid{gap:10px}}
 
 
@@ -200,7 +207,7 @@ input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0}se
 .groupAlert svg:not(.logo){width:14px;height:14px}
 .groupRow .siteAmount,.groupRow .siteCards{font-size:14px;font-weight:650}
 .groupEmpty{padding:12px 43px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.siteGroup .account{padding-left:8px}
+.siteGroup .account{padding-left:0}
 .siteGroup .row:last-child{border-bottom:1px solid var(--line)}
 #group{color:var(--teal);border:0;background:transparent;padding:0 5px}
 #group:hover{text-decoration:underline}

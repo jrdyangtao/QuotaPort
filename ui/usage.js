@@ -271,6 +271,7 @@ function render(){
 function navigate(to,reset=true){
     if(reset){chat='';project='';model='';tool='';session='';selectedDay='';limit=12;reportLimit=31}
     page=to;
+    $('pageTitle').textContent={quota:'账号额度',tokens:'Token 用量',projects:'项目统计',history:'历史趋势'}[page];
     const q=to==='quota';
     document.body.classList.toggle('usingTokens',!q);
     $('usagePage').hidden=q;$('quotaPage').hidden=!q;

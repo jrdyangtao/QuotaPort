@@ -16,7 +16,7 @@ with sync_playwright() as p:
     page.click("#updateTab")
     assert page.evaluate("events.at(-1).action") == "updatesRead"
     opts = dict(startup=True, hours=6, download=True, onQuit=False, beta=False)
-    state = dict(current=dict(version="1.0.1", build=21), available="", notes="",
+    state = dict(current=dict(version="1.1.0", build=22), available="", notes="",
                  supported=True, options=opts, checked=1797825240, message="已是最新版本")
     def update(**fields):
         page.evaluate("updates=>receive({event:'updates',updates})", dict(state, **fields))
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     assert page.evaluate("events.at(-1).action") == "updateCheck"
     update(busy=True)
     assert page.is_disabled("#upCheck")
-    update(available="1.0.2", notes="<img src=x>", ready=True)
+    update(available="1.1.1", notes="<img src=x>", ready=True)
     assert not page.locator("#upOffer img").count()
     for key in ("Skip","Later","Install"):
         page.click("#up"+key)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     page.evaluate("""window.events=[];const bridge={postMessage:s=>events.push(JSON.parse(s))};
         window.webkit={messageHandlers:{panel:bridge,quota:bridge}}""")
     page.set_content(document(True))
-    page.evaluate("receive({options:{},update:'1.0.2',rows:[],sites:[]})")
+    page.evaluate("receive({options:{},update:'1.1.1',rows:[],sites:[]})")
     page.click("#panelUpdate")
     assert page.evaluate("events.at(-1).action") == "updateInstall"
     assert not errors, errors

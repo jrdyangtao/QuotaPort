@@ -239,7 +239,10 @@ function attentionTag(r,notes){
     if(!reasons.length)return '';
     const more=reasons.length>1?' +'+(reasons.length-1):'';
     const hint=esc(reasons.map(a=>a.detail).join('\n'));
-    return `<span class="attentionTag" title="${hint}" aria-label="需关注，${hint}">${esc(reasons[0].label)}${more}</span>`;
+    const first=reasons[0].label;
+    const label=first==='订阅将到期'?'订阅 '+short(r.ends).slice(0,5)+' 到期':
+        first==='即将续期'?short(r.renew).slice(0,5)+' 续期':first;
+    return `<span class="attentionTag" title="${hint}" aria-label="需关注，${hint}">${warningIcon}${esc(label)}${more}</span>`;
 }
 function attentionDetail(r,notes){
     const reasons=attentionReasons(r,notes);

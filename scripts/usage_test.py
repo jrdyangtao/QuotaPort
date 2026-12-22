@@ -177,7 +177,7 @@ with sync_playwright() as pw:
     assert q.locator("[data-section]").count() == 0 and q.locator(".panelSession.recent").count() == 0
     cells = q.locator(".sparkCell")
     assert cells.count() == 24
-    assert q.locator(".sparkTick").all_text_contents() == [str(h)+"时" if not h%3 else "" for h in range(24)]
+    assert q.locator(".sparkTick").all_text_contents() == [f"{h:02}" if not h%4 else "" for h in range(24)]
     capture(q, "menu-usage")
 
     def hover_column(index, label, amount):
@@ -239,8 +239,9 @@ with sync_playwright() as pw:
     assert q.locator(".panelSession.running").count() == q.locator(".panelSession.waiting").count() == 1
     assert q.locator("#activeList button").first.get_attribute("data-open-session") == feed["Active"][1]["ID"]
     assert q.inner_text("#panelLiveBadge") == "2" and "45%" in q.inner_text(".panelSessions")
-    assert q.is_visible(".tRank") and q.is_visible("#recentToggle")
-    assert q.evaluate("$('activeGroup').offsetTop < $('projectRank').offsetTop && $('projectRank').offsetTop < $('recentGroup').offsetTop")
+    assert not q.is_visible(".tRank") and q.is_visible("#recentToggle")
+    assert q.locator(".panelSession.recent").count() == 2
+    assert q.evaluate("$('activeGroup').offsetTop < $('recentGroup').offsetTop")
     assert q.locator(".waiting .sModel").evaluate("e=>e.scrollWidth<=e.clientWidth")
     assert "编辑文件" in q.inner_text(".running .activity")
     assert "52,370" in q.get_attribute(".running .turnMetrics", "title")
@@ -260,7 +261,7 @@ with sync_playwright() as pw:
     state.update(sessions=dict(Running=1, Waiting=0, Active=feed["Active"][:1], Recent=feed["Recent"]))
     q.evaluate("receive", state)
     single_height = fit()
-    assert idle_height < single_height < two_height
+    assert single_height < two_height and idle_height > 0
     capture(q, "menu-sessions-dark")
 
     running, waiting = feed["Active"]
@@ -281,13 +282,13 @@ with sync_playwright() as pw:
     assert meters.evaluate_all("els=>els.map(e=>e.dataset.level)") == ["normal", "medium", "medium", "high"]
     assert len(set(meters.evaluate_all("els=>els.map(e=>getComputedStyle(e.querySelector('i')).backgroundColor)"))) == 3
     q.evaluate("receive", many)
-    assert q.get_attribute("#activeToggle", "aria-expanded") == "true" and q.locator(".tRank").count() == 5
+    assert q.get_attribute("#activeToggle", "aria-expanded") == "true" and q.locator(".tRank").count() == 0
     q.click("#activeToggle")
     assert fit(540) == compact
     q.click("#recentToggle")
     assert fit(540) > compact
     q.evaluate("resetTokenPanel()")
-    assert q.evaluate("$('tokenPanel').scrollTop===0 && !$('recentList').childElementCount")
+    assert q.evaluate("$('tokenPanel').scrollTop===0 && $('recentList').childElementCount===2")
     # End all tasks, then reopen one while the group is collapsing.
     q.evaluate("receive", dict(state, sessions=idle))
     q.wait_for_timeout(50)
@@ -400,9 +401,11 @@ with sync_playwright() as pw:
     q.evaluate("receive",dict(state,usage=orca["panel"],sessions=orca["sessions"],options=dict(sort="five",tokenTab=True)))
     q.click('[data-range="today"]')
     fit()
-    assert "Bot 用量排行" in q.inner_text("#projectRank")
+    assert not q.is_visible("#projectRank")
     assert "软件开发" in q.inner_text(".running .sTitle") and "菜单栏会话监测" in q.inner_text(".running .sChat")
     capture(q,"orca-menu")
+    q.evaluate("receive",dict(state,usage=orca["panel"],sessions=idle,options=dict(sort="five",tokenTab=True)))
+    assert "Bot 用量排行" in q.inner_text("#projectRank")
     browser.close()
     print("Usage dashboard, filters, settings, history, project drilldown and panel passed")
 

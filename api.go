@@ -288,7 +288,7 @@ func (api *API) subRequest(ctx context.Context, method, path string, body io.Rea
 	}
 	req.Header.Set("X-API-Key", api.key)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "QuotaPort/1.0.1")
+	req.Header.Set("User-Agent", "QuotaPort/1.1.0")
 	resp, e := api.http.Do(req)
 	if e != nil {
 		if ctx.Err() != nil {

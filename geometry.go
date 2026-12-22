@@ -21,7 +21,7 @@ func initialFrame() rect { return rect{W: 1170, H: 744} }
 // WebKit measures its natural content in points. Leave space for the
 // popover arrow and window margins below the active display's menu bar.
 const (
-	panelWidth  = 380
+	panelWidth  = 410
 	quotaHeight = 600
 )
 

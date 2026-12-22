@@ -1,6 +1,6 @@
 const post=obj=>window.webkit.messageHandlers.quota.postMessage(JSON.stringify(obj));
 const cardUI=createCardUI(false);
-const columns={name:'ChatGPT 账号',five:'5h 剩余 / 重置',week:'7d 剩余 / 重置',renew:'续期 / 订阅到期',cards:'重置卡'};
+const columns={name:'ChatGPT 账号',five:'5h 剩余 / 重置',week:'7D 剩余 / 重置',renew:'续期 / 订阅到期',cards:'重置卡'};
 let nativeScheduler=false;
 let prefs={sites:[],minutes:5},hasKey=false,rows=[],snapshot=0,busy='',demo=false,warning='',activeID=null;
 let mode='all',order='five',direction=1,timer,confirmForget='',notes={};
@@ -21,11 +21,11 @@ const renewal=r=>noteFor(r)||r.renew;
 function ring(v) {
     const pct=v===null?0:Math.min(100,Math.max(0,v));
     return `<svg class="ring" viewBox="0 0 88 88" aria-hidden="true">
-      <g fill="none" stroke-width="8" transform="rotate(-90 44 44)">
+      <g fill="none" stroke-width="6.5" transform="rotate(-90 44 44)">
        <circle cx="44" cy="44" r="35" stroke="var(--track)"/>
        <circle cx="44" cy="44" r="35" pathLength="100" stroke="var(--color)" stroke-linecap="round" stroke-dasharray="${pct} 100" opacity="${pct?1:0}"/>
       </g><text x="44" y="40" text-anchor="middle" fill="var(--color)" font-size="15" font-weight="600">${v===null?'—':Math.round(v)+'%'}</text>
-      <text x="44" y="55" text-anchor="middle" fill="#697c90" font-size="10">平均</text></svg>`;
+      <text x="44" y="55" text-anchor="middle" fill="var(--muted)" font-size="10">平均</text></svg>`;
 }
 const tickets=`<svg class="art" viewBox="0 0 102 86" aria-hidden="true">
  <defs><linearGradient id="foil" x2="0.8" y2="1"><stop stop-color="#ffce7e"/><stop offset="1" stop-color="#efa342"/></linearGradient></defs>
@@ -38,8 +38,8 @@ function renderOverview(){
     const sums=['five','week'].map((k,i)=>{
         const good=unique.filter(r=>live(r,k));
         const sum=good.reduce((s,r)=>s+r[k].left,0);
-        return `<div class="summary ${k}"><div><h3>${icon(i?'cal':'clock')}${i?'7d':'5h'} 剩余额度合计</h3>
-        <div class="total">${good.length?fmt(sum)+'<span>%</span>':'—'}</div>
+        return `<div class="summary ${k}"><div><h3>${icon(i?'cal':'clock')}${i?'7D':'5h'} 剩余合计</h3>
+        <div class="total${fmt(sum).length>6?' longTotal':''}">${good.length?fmt(sum)+'<span>%</span>':'—'}</div>
         <small>${good.length} / ${unique.length} 个账号计入</small></div>${ring(good.length?sum/good.length:null)}</div>`;
     });
     const known=unique.filter(r=>r.cards&&!r.cards.cached);
@@ -54,7 +54,7 @@ function account(r,showTag=true){
     const [state,label]=rowStatus(r);
     const initials=Array.from(r.name)[0]?.toUpperCase()||'?';
     const plan=r.plan?r.plan.charAt(0).toUpperCase()+r.plan.slice(1):'OAuth';
-    return `<div class="account"><span class="avatar c${r.id%5}">${esc(initials)}</span>
+    return `<div class="account"><span class="avatar c${r.id%5}" data-state="${state}">${esc(initials)}${showTag?`<i title="${esc(label)}"></i>`:''}</span>
     <div><div class="title"><strong class="truncate" title="${esc(r.name)}">${esc(r.name)}</strong></div>
     <div class="sub" data-state="${state}"><span class="plan truncate">${esc(plan)}</span>
     <i title="${esc(label)}"></i>${(showTag&&attentionTag(r,notes))||esc(label)}</div></div></div>`;
@@ -72,6 +72,11 @@ function meter(r,k){
 function billing(r){
     const renew=renewal(r),t=renew||r.ends;
     if(!t)return '<div class="muted">—<div class="sub">可手动记录</div></div>';
+    if(renew&&r.ends){
+        const label=noteFor(r)?'续期备注':'下次续期';
+        return `<div class="billing" title="${label} ${full(renew)} · 订阅到期 ${full(r.ends)}"><span class="${r.ends<=sec()?'bad':''}">${short(r.ends).slice(0,5)} 到期</span>
+          <div class="sub ${renew<=sec()?'bad':''}">${short(renew).slice(0,5)} ${label}</div></div>`;
+    }
     return `<div class="${t<=sec()?'bad':''}" title="${full(t)}">${full(t).slice(0,10).replaceAll('-','/')}
     <div class="sub">${renew?(noteFor(r)?'续期备注':'下次续期'):'订阅到期'} ${clock(t)}</div></div>`;
 }
@@ -109,10 +114,11 @@ function renderRows(){
     $('count').textContent=list.length===rows.length?rows.length:list.length+' / '+rows.length;
     const canChange=r=>(r.canManage&&r.operationMark||r.statusOnce)&&!r.offline&&!demo&&!cooldown(station(r.site)||{});
     $('accounts').classList.toggle('management',rows.some(canChange));
-    const row=r=>`<button class="grid row ${r.offline?'offline':''}" data-id="${esc(uid(r))}">${account(r)}${meter(r,'five')}${meter(r,'week')}${billing(r)}${cardCell(r)}${canChange(r)?`<span class="rowAction" data-remote>${r.disabled?'启用':'停用'}</span>`:icon('chev')}</button>`;
+    const action=r=>`<span class="rowAction ${r.disabled?'off':'on'}" data-remote title="${r.disabled?'启用':'停用'}账号，点击查看确认信息"><span>${r.disabled?'启用':'停用'}</span></span>`;
+    const row=r=>`<button class="grid row ${r.offline?'offline':''}" data-id="${esc(uid(r))}">${account(r)}${meter(r,'five')}${meter(r,'week')}${billing(r)}${cardCell(r)}${canChange(r)?action(r):icon('chev')}</button>`;
     const key=mode==='all'&&!q?'':JSON.stringify([mode,q]);
     quotaList.render({sites,scope,rows,list,key,notes,row,
-        empty:`<div id="empty"><strong>${rows.length?'没有匹配的账号':busy?'正在同步账号…':snapshot?'未发现 ChatGPT 账号':'等待连接'}</strong><p>${rows.length?'请调整搜索或筛选条件':busy?'':snapshot?'请检查管理密钥权限和站点中的 ChatGPT 账号':'在右上角打开连接设置'}</p></div>`});
+        empty:`<div id="empty"><strong>${rows.length?'没有匹配的账号':busy?'正在同步账号…':snapshot?'未发现 ChatGPT 账号':'等待连接'}</strong><p>${rows.length?'请调整搜索或筛选条件':busy?'':snapshot?'请检查管理密钥权限和站点中的 ChatGPT 账号':'在设置中添加站点'}</p></div>`});
     $('foot').textContent=foldSaveFailed?'折叠状态未能保存，当前会话仍然生效。':'合计排除离线、缓存和已过期读数。'+(rows.some(r=>r.unknown)?' 身份待确认的账号暂分开计入。':rows.some(r=>r.shared)?' 重复账号已合并。':'');
     $('interval').textContent=demo?'演示数据 · 本地时间':(prefs.minutes?'每 '+prefs.minutes+' 分钟刷新':'手动刷新')+' · 本地时间';
 }
@@ -173,6 +179,7 @@ function render(){
     $('statistics').value=statisticsMode();
     $('statistics').disabled=!!busy;
     $('scope').value=scope;
+    renderSiteLinks();
     $('server').textContent=(demo?'演示 · ':'')+(many?sites.filter(online).length+'/'+sites.length+' 站点在线':sites[0]?.name||'未连接');
     $('connection').className=demo?'demo':err?'error':snapshot?'live':'';
     $('updated').textContent=err||(here?timeLabel(here):snapshot?'更新于 '+clock(snapshot):'');
@@ -193,6 +200,24 @@ $('statistics').onchange=()=>{
     const request=statsPayload($('statistics').value);
     if(demo){enabledOnly=request.enabledOnly;routingOnly=!!request.routingOnly;render();publishDemo();return}
     if(!busy){setBusy('statistics');post(request)}
+};
+function renderSiteLinks(){
+    const counts=new Map();
+    for(const r of all)counts.set(r.site,1+(counts.get(r.site)||0));
+    const link=(id,content,count)=>`<button data-scope="${esc(id)}" aria-pressed="${id===scope}">${content}<small>${count}</small></button>`;
+    const html=link('',icon('world')+'全部站点',all.length)+sites.map(s=>
+        link(s.id,siteBadge(s)+kindTag(s),counts.get(s.id)||0)).join('');
+    const list=$('siteLinks');
+    if(list._links!==html){
+        list.innerHTML=html;
+        list._links=html;
+    }
+}
+$('siteLinks').onclick=e=>{
+    const button=e.target.closest('[data-scope]');
+    if(!button)return;
+    $('scope').value=button.dataset.scope;
+    $('scope').onchange();
 };
 $('scope').onchange=()=>{scope=$('scope').value;$('rows').scrollTop=0;render()};
 function schedule(){
