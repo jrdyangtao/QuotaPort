@@ -4,17 +4,17 @@
     <title>QuotaPort</title>
     <sparkle:bundleIdentifier>com.gitlab.yangtao2.quotalens</sparkle:bundleIdentifier>
     <item>
-      <title>QuotaPort 1.0.1</title>
-      <pubDate>Mon, 21 Dec 2026 23:50:21 +0000</pubDate>
-      <sparkle:version>21</sparkle:version>
-      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <title>QuotaPort 1.1.0</title>
+      <pubDate>Tue, 22 Dec 2026 04:36:29 +0000</pubDate>
+      <sparkle:version>22</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text">本项目全部由 AI 生成。&#xA;&#xA;QuotaPort 1.0.1&#xA;&#xA;- 在菜单栏和主界面，悬停站点旁的橙色警告可查看涉及的账号及原因。&#xA;- 账号行直接显示简短原因。展开账号即可查看全部原因和具体时间，包括续期、订阅到期、重试时间、额度读数及重置卡提醒。&#xA;- 「需关注」的计数、筛选和原因使用同一套规则。一个账号有多项提醒也只计一次。&#xA;&#xA;已安装的用户可在「设置 → 关于与更新」内升级。首次安装请下载 QuotaPort-arm64.pkg，适用于 Apple Silicon、macOS 13 及以上。本版本采用临时签名，未经 Apple 公证。</description>
-      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v1.0.1/QuotaPort-arm64.dmg" length="5426846" type="application/octet-stream" sparkle:edSignature="8+1+R0fzfn0lvGPAnsYB+RZrqPXnUpZN+ziFHLsyAEPiQFEiKLtZA1aX4i8LhDRJq2nU73hcAeh1tvBZlSn7BQ=="/>
+      <description sparkle:format="plain-text">本项目全部由 AI 生成。&#xA;&#xA;QuotaPort 1.1.0&#xA;&#xA;- 菜单栏按站点分组显示账号，5h 和 7D 剩余比例下方分别列出重置时间。合计数字和平均进度分开显示。&#xA;- 订阅或续期临近时，账号旁的提醒直接标明日期。悬停查看全部原因，点击「需关注」筛选。&#xA;- Token 面板跟随系统浅色与深色外观。会话活跃时优先显示实时活动、Orca Bot、支线聊天和最近两条记录，空闲时恢复用量排行。&#xA;- 宽窗口新增站点侧栏，窄窗口保留顶部导航。账号行显示可用的启停开关，操作仍需确认并回读站点状态。&#xA;- 弹窗中按 ⌘O 可打开对应的主窗口页面。&#xA;&#xA;已安装的用户可在「设置 → 关于与更新」内升级。首次安装请下载 QuotaPort-arm64.pkg，适用于 Apple Silicon、macOS 13 及以上。本版本采用临时签名，未经 Apple 公证。</description>
+      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v1.1.0/QuotaPort-arm64.dmg" length="5429452" type="application/octet-stream" sparkle:edSignature="7+MxJ3UTRzjC+UTszUxaTsBTaPeCmM+vi5Lp6L1PXZe7rSRRxXp+5rXM6rBjkxWrhzu5N35W5YovbUBhlnb8Cw=="/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: qN4K1VGmlALkms/TvptBj2zB4lGp9fAi64qxddXpCTdNDnmbasjxX3e1YmSIjLQQxVAASpdBpzcRTmW9S7tnBg==
-length: 1584
+edSignature: 5fctOxJLsvUgz6DyR7I+UVf6oDrkqoyHxnAXG+KlAk6s22lKBncEiwgPZpfsyRiM3++C8DNsMcoXndQdrt0uDw==
+length: 1847
 -->
