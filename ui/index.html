@@ -31,7 +31,7 @@
  <div class="wordmark">
  <img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><b>QuotaPort</b></div>
  <span class="sectionLabel">概览</span>
- <nav id="pages" aria-label="主界面"><button data-page="quota" class="on"><svg aria-hidden="true"><use href="#gauge"/></svg>账号额度</button><button data-page="tokens"><svg aria-hidden="true"><use href="#pulse"/></svg>Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects"><svg aria-hidden="true"><use href="#folder"/></svg>项目统计</button><button data-page="history"><svg aria-hidden="true"><use href="#trend"/></svg>历史趋势</button></nav>
+ <nav id="pages" aria-label="主界面"><button data-page="quota" class="on"><svg aria-hidden="true"><use href="#gauge"/></svg>账号额度</button><button data-page="tokens"><svg aria-hidden="true"><use href="#pulse"/></svg>Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects"><svg aria-hidden="true"><use href="#folder"/></svg>项目统计</button><button data-page="history"><svg aria-hidden="true"><use href="#trend"/></svg>历史趋势</button><button data-page="models"><svg aria-hidden="true"><use href="#pulse"/></svg>模型检测</button></nav>
  <div id="siteNav">
   <div class="sectionLabel">站点</div>
   <div id="siteLinks"></div>
@@ -86,6 +86,35 @@
  <div id="usageNotice" role="status" hidden></div>
  <section id="liveSessions" hidden></section>
  <div id="usageBody"></div>
+ <section id="modelPage" hidden>
+  <div class="uHead"><h2>模型检测</h2><small>被动监测只读本机日志 · 不调用模型 · 账号未绑定，归属未知</small></div>
+  <article class="uCard">
+   <div class="uHead"><h2>会话参数</h2><label><input type="checkbox" id="modelUnexplained">只看原因未知的变化</label></div>
+   <p id="modelSummary"></p><div id="modelSessions"></div><button id="modelMore" hidden>显示更多</button>
+  </article>
+  <article class="uCard">
+   <div class="uHead"><h2>渠道检测</h2><button id="probeOpen">手动检测 / 复核…</button></div>
+   <p>仅向你指定的 Chat Completions 端点发送合成题目。没有内置身份库；基线只反映这个端点与模型的历史表现。</p>
+   <section id="probeForm" hidden>
+    <div class="probeFields">
+     <label>完整 HTTPS 地址<input type="url" id="probeURL" autocomplete="off" placeholder="https://…/v1/chat/completions" spellcheck="false"></label>
+     <label>请求模型<input id="probeModel" maxlength="96" autocomplete="off" placeholder="精确模型 ID" spellcheck="false"></label>
+     <label>模型 API 密钥（仅本次）<input type="password" id="probeKey" maxlength="4096" autocomplete="new-password" placeholder="不要使用管理密钥"></label>
+     <label>本地词表（可选，绝对路径）<input id="probeVocabulary" autocomplete="off" placeholder="cl100k_base 或 o200k_base .tiktoken"></label>
+    </div>
+    <label><input type="checkbox" id="probeEnroll">将合格结果加入可信基线（至少 3 次独立手动采样；不要用可疑渠道建立基线）</label>
+    <p>最多 12 次请求，每次输出上限 384 Token，包含两次长前缀缓存测试。按端点计费，取消前发出的请求仍可能扣费。总超时 3 分钟。</p>
+    <label><input type="checkbox" id="probeAccept">我有权测试该端点，已核对地址并同意本次消耗</label>
+    <button id="probeRun" disabled>开始本次检测</button>
+   </section>
+   <div class="uHead"><span id="probeStatus" role="status"></span><button id="probeCancel" hidden>取消检测</button></div>
+  </article>
+  <article class="uCard">
+   <div class="uHead"><h2>检测用量与历史趋势</h2><button id="probeClear" hidden>清除检测历史…</button></div>
+   <p id="probeTotals"></p><div id="probeHistory"></div>
+  </article>
+ </section>
+
 </section>
 <dialog id="usageDialog">
  <button class="close" id="closeUsage" aria-label="关闭"><svg><use href="#x"/></svg></button>

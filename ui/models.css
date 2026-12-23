@@ -1,0 +1,17 @@
+#modelPage{display:grid;gap:15px;font-size:13px;line-height:1.55}
+#usageToolbar[hidden],#usageBody[hidden],#modelPage[hidden],#modelPage [hidden]{display:none!important}
+#modelPage :is(h2,p){margin:0}
+#modelPage p,#probeStatus{color:var(--muted);margin:8px 0}
+#modelPage details{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#modelPage summary{cursor:pointer;line-height:1.75}
+#modelPage summary span{float:right;color:var(--muted);margin-left:12px}
+#modelPage .evidence{padding:7px 12px;margin-top:6px;background:var(--wash);border-radius:8px}
+#modelPage .attention,#probeForm p{color:var(--warn)}
+#probeForm{padding:12px;background:var(--wash);border-radius:10px}
+.probeFields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.probeFields input{display:block;width:100%;margin-top:4px;padding:7px 10px;min-width:0}
+#probeRun{margin-left:12px}#probeRun:not(:disabled),#probeOpen{color:var(--teal)}
+#modelPage .probeTrend{display:flex;align-items:end;gap:3px;min-height:35px;margin:8px 0}
+.probeTrend i{display:block;flex:1;max-width:22px;background:var(--teal);border-radius:3px 3px 0 0}
+#modelPage .probeTrend .gap{background:var(--muted)}
+@media(max-width:975px){#sidebar #pages button{padding-inline:5px;font-size:11.5px}#sidebar #pages{margin:0;gap:1px}}

@@ -102,6 +102,9 @@ func main() {
 	optionsPath := filepath.Join(supportDirectory(home), "menu.json")
 	bar := menuBar{trayState: trayState{Options: readOptions(optionsPath)}}
 	appDir := filepath.Dir(optionsPath)
+	probes := openModelBook(appDir)
+	bar.ProbeIssues = probes.issues(time.Now())
+	modelWatermark := time.Now().UnixMilli()
 	book := loadBook(appDir)
 	var updates updateManager
 	var credits cardAlerts
@@ -141,7 +144,9 @@ func main() {
 	}
 	openUsage := func() {
 		if pendingPeriod != "" && bootStarted && firstReady {
-			if pendingSession != "" {
+			if pendingPeriod == "models" {
+				runJS(web, "window.showModels?.()")
+			} else if pendingSession != "" {
 				id, _ := json.Marshal(pendingSession)
 				runJS(web, "window.showLiveSession?.("+string(id)+")")
 				pendingSession = ""
@@ -202,6 +207,7 @@ func main() {
 	}
 	pulse := func(_ objc.ID, _ objc.SEL, _ objc.ID) {
 		checkAlerts(false, false)
+		bar.ProbeIssues = probes.issues(time.Now())
 		if bar.due(time.Now().Unix()) {
 			start(Request{Action: "refresh"})
 		}
@@ -315,6 +321,11 @@ func main() {
 			case "main":
 				show()
 				runJS(web, "window.showQuota?.()")
+			case "modelMain":
+				show()
+				pendingSession = ""
+				pendingPeriod = "models"
+				openUsage()
 			case "usageMain":
 				pendingSession = ""
 				if r.Session != "" && bar.Sessions != nil {
@@ -353,11 +364,18 @@ func main() {
 			return
 		}
 		switch r.Action {
+		case "probeStart", "probeCancel", "probeClear":
+			probes.handle(r.Action, r.Probe)
+			runJS(web, probes.script())
+			bar.ProbeIssues = probes.issues(time.Now())
+			bar.publish(true)
+			return
 		case "usageSave", "usageClear", "usageRefresh", "usageRebuild", "usageExport":
 			requestUsage(usageCommand{Action: r.Action, Config: r.Usage, Filter: r.Filter})
 			return
 		case "boot":
 			bootStarted = true
+			runJS(web, probes.script())
 			checkAlerts(false, true)
 			if latestUsage != "" {
 				runJS(web, latestUsage)
@@ -580,6 +598,17 @@ func main() {
 			updates.tick()
 			for {
 				select {
+				case e := <-probes.events:
+					if probes.receive(e) && bar.Usage != nil && bar.Usage.ModelNotify {
+						sendAlert("modelProbe", "模型检测需复核", "请在「模型检测」查看渠道及证据详情。")
+					}
+					if e.step == 0 {
+						bar.ProbeIssues = probes.issues(time.Now())
+						bar.publish(true)
+					}
+					if bootStarted {
+						runJS(web, probes.script())
+					}
 				case result := <-usageReplies:
 					if result.sessions != nil {
 						bar.Sessions = result.sessions
@@ -596,6 +625,14 @@ func main() {
 						bar.publish(true)
 					}
 					if result.panel != nil {
+						p := result.panel
+						if p.ModelNotify && bar.Usage != nil && !bar.Usage.ModelNotify {
+							authorizeAlerts()
+						}
+						if p.ModelNotify && p.ModelLatest > modelWatermark {
+							sendAlert("modelChange", "会话参数发生变化", "发现没有匹配设置记录的变化。打开「模型检测」查看。")
+						}
+						modelWatermark = max(modelWatermark, p.ModelLatest)
 						bar.Usage = result.panel
 						latestUsage = result.script
 						bar.publish(true)
