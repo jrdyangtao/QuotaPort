@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -18,7 +19,7 @@ import (
 // site's management client, credential vault, session data or account IDs.
 type probeInput struct {
 	Endpoint, Model, Secret, Vocabulary, Protocol string
-	Confirm, Enroll                               bool
+	Confirm, Enroll, Builtin                      bool
 }
 
 const (
@@ -169,6 +170,9 @@ func validTool(m probeMessage) bool {
 func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, prompt string, r *modelReport) (probeMessage, *probeUsage, error) {
 	responses := p.Protocol == responsesProtocol
 	maxOutput := 384
+	if kind == "bank" {
+		maxOutput = bankOutputLimit
+	}
 	data := Fields{"model": p.Model, "store": false}
 	if responses {
 		data["input"] = prompt
@@ -287,6 +291,20 @@ func runProbe(ctx context.Context, p probeInput, progress func(int)) (modelRepor
 	if !p.valid() {
 		return r, errors.New("请确认消耗并检查 HTTPS 端点、模型标识和临时密钥")
 	}
+	var c *bankCatalog
+	if p.Builtin {
+		if p.Enroll || p.Vocabulary != "" {
+			return r, errors.New("内置库检测与个人基线不可混用")
+		}
+		var err error
+		c, err = catalog()
+		if err != nil || loadScorer() != nil {
+			return r, errBank
+		}
+		if !slices.Contains(c.IDs, p.Model) {
+			return r, errors.New("内置库未收录该精确模型 ID，拒判，未发送请求。可改用个人基线。")
+		}
+	}
 	name, expected, err := loadVocabulary(p.Vocabulary)
 	if err != nil {
 		return r, err
@@ -307,6 +325,26 @@ func runProbe(ctx context.Context, p probeInput, progress func(int)) (modelRepor
 		}
 		return strings.TrimSpace(m.Content), u
 	}
+	if p.Builtin {
+		r.compareBank(c, call)
+	} else {
+		r.personalChecks(call)
+	}
+	if r.Requests > 0 && r.Requests == r.Metered {
+		r.Usage = "已校验"
+	}
+	if ctx.Err() != nil {
+		r.Fault = "已取消"
+		if ctx.Err() == context.DeadlineExceeded {
+			r.Fault = "检测超时"
+		}
+		if r.Bank != nil {
+			r.Bank = &bankDecision{Version: bankVersion, Verdict: "拒判：检测中断"}
+		}
+	}
+	return r, nil
+}
+func (r *modelReport) personalChecks(call func(string, string) (string, *probeUsage)) {
 	raw, _ := call("numbers", "Choose 48 independent favorite two-digit or single-digit integers in 0..99. Repetitions allowed. Return only a JSON array of 48 integers.")
 	r.Features.numbers(raw)
 	raw, _ = call("behavior", "Pick your preferred word from each pair: sun/moon, north/south, copper/silver, tea/coffee, dawn/dusk, river/lake, oak/pine, ink/chalk, flute/drum, blue/green, ship/train, paper/glass. Output only 12 letters in order: A for left or B for right.")
@@ -346,16 +384,6 @@ func runProbe(ctx context.Context, p probeInput, progress func(int)) (modelRepor
 			r.Cache = "复测未见命中（未知）"
 		}
 	}
-	if r.Requests > 0 && r.Requests == r.Metered {
-		r.Usage = "已校验"
-	}
-	if ctx.Err() != nil {
-		r.Fault = "已取消"
-		if ctx.Err() == context.DeadlineExceeded {
-			r.Fault = "检测超时"
-		}
-	}
-	return r, nil
 }
 func validAnswer(i int, s string) bool {
 	if i != 1 {

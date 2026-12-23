@@ -21,13 +21,13 @@ type probeEvent struct {
 	enroll bool
 }
 type modelBook struct {
-	path    string
-	events  chan probeEvent
-	history []modelReport
-	cancel  context.CancelFunc
-	step    int
-	message string
-	blocked bool
+	path        string
+	events      chan probeEvent
+	history     []modelReport
+	cancel      context.CancelFunc
+	step, total int
+	message     string
+	blocked     bool
 }
 
 func openModelBook(dir string) *modelBook {
@@ -79,6 +79,10 @@ func (b *modelBook) handle(action string, p probeInput) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		b.cancel = cancel
+		b.total = 12
+		if p.Builtin {
+			b.total = 3
+		}
 		b.message = "正在准备检测…"
 		go func() {
 			defer cancel()
@@ -115,7 +119,11 @@ func (b *modelBook) receive(e probeEvent) bool {
 	return r.issue()
 }
 func (b *modelBook) script() string {
-	raw, _ := json.Marshal(Fields{"history": b.history, "step": b.step, "busy": b.cancel != nil, "message": b.message, "blocked": b.blocked})
+	var ids []string
+	if c, err := catalog(); err == nil {
+		ids = c.IDs
+	}
+	raw, _ := json.Marshal(Fields{"bankModels": ids, "bankVersion": bankVersion, "history": b.history, "step": b.step, "total": b.total, "busy": b.cancel != nil, "message": b.message, "blocked": b.blocked})
 	return "window.receiveProbes?.(" + string(raw) + ")"
 }
 func (b *modelBook) issues(now time.Time) int {
@@ -124,6 +132,9 @@ func (b *modelBook) issues(now time.Time) int {
 	for i := len(b.history) - 1; i >= 0; i-- {
 		r := b.history[i]
 		key := protocolName(r.Protocol) + ":" + r.Channel + ":" + r.Model
+		if r.Bank != nil {
+			key = "bank:" + key
+		}
 		if seen[key] || r.At < now.Add(-24*time.Hour).UnixMilli() || r.Fault == "已取消" {
 			continue
 		}

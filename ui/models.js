@@ -32,10 +32,16 @@ $('probeOpen').onclick=()=>{
     $('probeForm').hidden=false;$('probeOpen').textContent='收起';$('probeURL').focus();
 };
 $('probeAccept').onchange=()=>{$('probeRun').disabled=!$('probeAccept').checked||book.busy};
-for(const id of ['probeProtocol','probeURL','probeModel','probeKey','probeVocabulary','probeEnroll'])$(id).oninput=()=>{$('probeAccept').checked=false;$('probeRun').disabled=true};
+const builtin=()=>$('probeMode').value==='bank';
+for(const id of ['probeMode','probeProtocol','probeURL','probeModel','probeKey','probeVocabulary','probeEnroll'])$(id).oninput=()=>{$('probeAccept').checked=false;$('probeRun').disabled=true};
+$('probeMode').onchange=()=>{
+    for(const id of ['probeEnrollRow','probeVocabularyRow','probePersonalCost'])$(id).hidden=builtin();
+    $('probeBankInfo').hidden=!builtin();$('probeEnroll').checked=false;
+    $('probeModel').setAttribute('list',builtin()?'probeLabels':'');
+};
 $('probeRun').onclick=()=>{
     if(book.busy||!$('probeAccept').checked)return;
-    const probe={Protocol:$('probeProtocol').value,Endpoint:$('probeURL').value.trim(),Model:$('probeModel').value.trim(),Secret:$('probeKey').value,Vocabulary:$('probeVocabulary').value.trim(),Enroll:$('probeEnroll').checked,Confirm:true};
+    const probe={Builtin:builtin(),Protocol:$('probeProtocol').value,Endpoint:$('probeURL').value.trim(),Model:$('probeModel').value.trim(),Secret:$('probeKey').value,Vocabulary:builtin()?'':$('probeVocabulary').value.trim(),Enroll:!builtin()&&$('probeEnroll').checked,Confirm:true};
     window.closeProbeForm();post({action:'probeStart',probe});
 };
 $('probeCancel').onclick=()=>post({action:'probeCancel'});
@@ -51,6 +57,13 @@ function metering(r){
 function entry(r){
     const f=r.Features,bpe=!r.Vocabulary||!f.Tokenizer?'未知':`${esc(r.Vocabulary)} · ${r.Expected.join('/')===f.Delta.join('/')?'吻合':'不吻合'}（期望 ${esc(r.Expected.join('/'))}）`;
     const fault=r.Incomplete||r.Fault==='已取消'?esc(r.Fault):r.Fault?'渠道异常 · '+esc(r.Fault):'无已知传输错误';
+    if(r.Bank){
+        const b=r.Bank,prob=x=>(100*x).toFixed(2)+'%';
+        const scores=b.Samples===3&&b.Probability>0?` · 最高分 ${prob(b.Probability)} · 库外 ${prob(b.Unknown)}`:'';
+        return `<div class="evidence"><b>${date(r.At)}　${value(b.Verdict)}</b>　${fault}
+          <div>${value(b.Version)} · 有效 ${b.Samples}/3${b.Candidate?' · 相似标签 '+esc(b.Candidate):''}${scores}</div>
+          <div>${metering(r)}</div></div>`;
+    }
     return `<div class="evidence"><b>${date(r.At)}　${r.Reference?'基线样本':`参考 ${r.Baseline}/3`}</b>　${fault}
       <div>身份：${value(r.Identity)}${r.ReviewIdentity?'（复核再现）':''}　能力：${value(r.Ability)}${r.ReviewAbility?'（复核再现）':''}</div>
       <div>数字分布：${value(r.Numbers)} · 行为选择：${value(r.Behavior)} · 分词差分：${value(r.Tokens)}</div>
@@ -62,19 +75,27 @@ function entry(r){
 function history(list){
     const groups=new Map();let requests=0,tokens=0,metered=0;
     for(const r of [...list].reverse()){
-        const key=(r.Protocol||'chat')+':'+r.Channel+':'+r.Model;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
+        const key=(r.Bank?'bank:':'personal:')+(r.Protocol||'chat')+':'+r.Channel+':'+r.Model;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
         requests+=r.Requests;tokens+=r.Input+r.Output;metered+=r.Metered;
     }
     $('probeTotals').textContent=`最近 ${list.length} 次检测 · ${requests} 次请求 · 已报 ${tokens.toLocaleString()} Token（${requests-metered} 次计量未知）。不计入普通会话。`;
     refreshDetails('probeHistory',[...groups].map(([key,rows])=>{
         const r=rows[0],samples=rows.filter(x=>x.Reference).length,trend=rows.slice(0,30).reverse().map(x=>`<i class="${x.Answered===3?'':'gap'}" title="${date(x.At)} · ${x.Answered===3?x.Passed+'/3':'未知'}" style="height:${x.Answered===3?3+x.Passed*10:2}px"></i>`).join('');
+        if(r.Bank)return `<details data-key="${esc(key)}"><summary><span>${value(r.Fault||r.Bank.Verdict)}</span><b>${esc(r.Model)}</b> · ${r.Protocol==='responses'?'Responses':'Chat'} · 内置库 · 渠道 ${esc(r.Channel.slice(0,10))} · ${rows.length} 次</summary>
+          <p>账户未知。分数是库内算法的输出，不是身份认证或实测准确率。异常请手动复核。</p>${rows.map(entry).join('')}</details>`;
         return `<details data-key="${esc(key)}"><summary><span>${r.Fault?esc(r.Fault):value(r.Identity)+' · '+value(r.Ability)}</span><b>${esc(r.Model)}</b> · ${r.Protocol==='responses'?'Responses':'Chat'} · 渠道 ${esc(r.Channel.slice(0,10))} · ${rows.length} 次 · 基线 ${Math.min(samples,3)}/3</summary>
           <p>账号未绑定（未知） · 近 30 次答对题数，左早右新，灰线为证据不足。相符不证明真实身份；异常请手动复核。</p><div class="probeTrend">${trend}</div>${rows.map(entry).join('')}</details>`;
     }).join(''));
 }
 window.receiveProbes=b=>{
+    if(b.bankVersion && !b.step){
+        const ids=b.bankModels||[];
+        $('probeCoverage').textContent=`${b.bankVersion} · ${ids.length} 个参考标签`;
+        $('probeSupported').textContent=ids.join('、')||'内置库不可用';
+        $('probeLabels').replaceChildren(...ids.map(id=>new Option(id,id)));
+    }
     book=b;$('probeOpen').disabled=!!(b.busy||b.blocked);$('probeCancel').hidden=!b.busy;
-    $('probeStatus').textContent=b.message||(b.busy?`检测中 · ${b.step}/12`:'未运行 · 无自动请求');
+    $('probeStatus').textContent=b.message||(b.busy?`检测中 · ${b.step}/${b.total||12}`:'未运行 · 无自动请求');
     $('probeClear').hidden=b.busy||(!b.history?.length&&!b.blocked);
     if(!b.step)history(b.history||[]);
 };

@@ -45,7 +45,7 @@
 | 统计范围 | 选择全部、仅启用或仅调度中。共用同一数据库的镜像站点可以手动关联去重 |
 | 提醒 | 提示受 5h 限制可能用不完的周额度，以及有效期不足 7 天的重置卡。周额度提醒取决于消耗比例和重置时间，属于估算 |
 | Token 用量 | 查看小时、周、月和历史统计、项目明细、运行中的会话及 Orca 名称。鼠标悬停图表查看数值。价格按内置费率估算 |
-| [模型检测](docs/model-monitor.md) | 默认只读 Codex 日志，查看多 Home 会话参数变化与 Orca 名称。仅手动确认才向指定模型端点发合成测试，独立记录用量和基线 |
+| [模型检测](docs/model-monitor.md) | 默认只读 Codex 日志，查看多 Home 会话参数变化与 Orca 名称。手动确认才向指定 Chat Completions 或 Responses 端点发送合成测试。可选 23 个标签的内置行为库（含 gpt-6.3-astra）或个人基线，独立记录用量 |
 | 远程管理 | 可在账号详情单次授权 Sub2API 启停，也可按站点授权启停、调度或手动使用重置卡。操作前检查目标账号及站点，结果不明确时先刷新核实 |
 
 <p><img src="docs/controls-menu.png" width="300" alt="菜单栏账号操作">　<img src="docs/updates.png" width="405" alt="关于与更新"></p>
@@ -82,5 +82,5 @@ python3 scripts/build.py
 
 构建脚本会下载固定版本的 Sparkle 并核对 SHA-256，输出文件位于 `downloads/`。浏览器回归测试使用 Python Playwright 和 Chromium，例如 `python3 scripts/appearance_test.py` 和 `python3 scripts/updates_test.py`。首次运行前请安装相应依赖。
 
-发布者请参阅[签名与发布步骤](release/README.md)。第三方许可证见 [purego](PUREGO-LICENSE)、[compress](COMPRESS-LICENSE) 和应用资源中的 SPARKLE-LICENSE。
+发布者请参阅[签名与发布步骤](release/README.md)。第三方许可证见 [purego](PUREGO-LICENSE)、[compress](COMPRESS-LICENSE)、[模型检测声明](MODEL-MONITOR-NOTICES) 和应用资源中的 SPARKLE-LICENSE。
 

@@ -29,6 +29,11 @@ with sync_playwright() as pw:
     assert "原因未知" in p.inner_text("#modelSessions") and "Bot" in p.inner_text("#modelSessions")
     assert not p.locator("#modelSessions img").count()
     p.click("#probeOpen")
+    p.evaluate("receiveProbes({bankModels:['gpt-6.3-astra'],bankVersion:'v6',history:[]})")
+    assert "gpt-6.3-astra" in p.text_content("#probeSupported") and p.is_hidden("#probeEnroll")
+    p.check("#probeAccept")
+    p.select_option("#probeMode", "personal")
+    assert p.is_disabled("#probeRun") and p.is_visible("#probeEnroll")
     p.fill("#probeURL", "https://models.example.org/v1/chat/completions")
     p.fill("#probeModel", "alpha")
     p.fill("#probeKey", "mock-example-only")
@@ -41,18 +46,25 @@ with sync_playwright() as pw:
     p.click("#probeRun")
     assert p.input_value("#probeKey") == ""
     assert p.evaluate("events.at(-1)") == dict(action="probeStart", probe=dict(
-        Protocol="chat", Endpoint="https://models.example.org/v1/chat/completions", Model="beta", Secret="mock-example-only",
+        Builtin=False, Protocol="chat", Endpoint="https://models.example.org/v1/chat/completions", Model="beta", Secret="mock-example-only",
         Enroll=False, Confirm=True, Vocabulary=""))
     p.click("#probeOpen")
     p.fill("#probeURL", "https://models.example.org/v1")
     p.check("#probeAccept")
     p.select_option("#probeProtocol", "responses")
     assert p.is_disabled("#probeRun")
+    p.check("#probeEnroll")
+    p.fill("#probeVocabulary", "/private/mock")
+    p.select_option("#probeMode", "bank")
+    assert p.is_hidden("#probeEnroll") and "2,048" in p.inner_text("#probeBankInfo")
+    assert p.is_disabled("#probeRun")
     p.check("#probeAccept")
     p.click("#probeRun")
     assert p.evaluate("events.at(-1).probe.Protocol") == "responses"
     assert p.evaluate("events.at(-1).probe.Secret") == ""
-    p.evaluate("receiveProbes({step:4,busy:true})")
+    assert p.evaluate("events.at(-1).probe.Builtin && !events.at(-1).probe.Enroll && !events.at(-1).probe.Vocabulary")
+    p.evaluate("receiveProbes({step:2,total:3,busy:true})")
+    assert "2/3" in p.inner_text("#probeStatus")
     p.click("#probeCancel")
     assert p.evaluate("events.at(-1).action") == "probeCancel"
     p.evaluate("""receiveProbes({busy:false,history:[{Model:'beta',Channel:'hash',At:1234,Fault:'HTTP 429',
@@ -60,6 +72,12 @@ with sync_playwright() as pw:
     p.click("#probeHistory summary")
     assert "HTTP 429" in p.inner_text("#probeHistory") and "20 Token" in p.inner_text("#probeTotals")
     assert p.evaluate("$('usagePage').scrollWidth <= innerWidth")
+    p.evaluate("""receiveProbes({history:[{Protocol:'responses',Model:'beta',Channel:'hash',At:1234,
+      Bank:{Version:'v6',Verdict:'拒判：冲突',Samples:3,Probability:.76,Unknown:.1},Features:{},Input:5,Output:7,
+      Cached:2,CacheReports:1,Reasoning:3,ReasoningReports:1,Requests:3,Metered:1}]})""")
+    p.click("#probeHistory summary")
+    assert all(token in p.inner_text("#probeHistory") for token in ["Responses", "拒判", "推理 3", "缓存读取 2", "76.00%"])
+    assert "基线" not in p.inner_text("#probeHistory")
     p.click("#probeClear")
     assert p.evaluate("events.at(-1).action") == "probeCancel"
     p.click("#probeClear")

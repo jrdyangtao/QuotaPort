@@ -94,17 +94,24 @@
   </article>
   <article class="uCard">
    <div class="uHead"><h2>渠道检测</h2><button id="probeOpen">手动检测 / 复核…</button></div>
-   <p>仅向指定端点发送合成题目；不自动切换协议或重试。没有内置身份库；基线只反映这个端点与模型的历史表现。</p>
+   <p>仅向指定端点发送合成题目；不自动切换协议或重试。内置库可首次比对，个人基线只反映历史表现。两者都不能认证模型身份。</p>
    <section id="probeForm" hidden>
     <div class="probeFields">
+     <label>检测方式<select id="probeMode"><option value="bank">内置行为指纹 · 首次可用</option><option value="personal">个人基线 · 能力与渠道</option></select></label>
      <label>接口协议<select id="probeProtocol"><option value="chat">Chat Completions</option><option value="responses">Responses</option></select></label>
      <label>HTTPS 根地址、/v1 或完整端点<input type="url" id="probeURL" autocomplete="off" placeholder="https://models.example.org/v1" spellcheck="false"></label>
-     <label>请求模型<input id="probeModel" maxlength="96" autocomplete="off" placeholder="精确模型 ID" spellcheck="false"></label>
+     <label>请求模型<input id="probeModel" list="probeLabels" maxlength="96" autocomplete="off" placeholder="精确模型 ID" spellcheck="false"></label>
      <label>模型 API 密钥（仅本次）<input type="password" id="probeKey" maxlength="4096" autocomplete="new-password" placeholder="不要使用管理密钥"></label>
-     <label>本地词表（可选，绝对路径）<input id="probeVocabulary" autocomplete="off" placeholder="cl100k_base 或 o200k_base .tiktoken"></label>
+     <label id="probeVocabularyRow" hidden>本地词表（可选，绝对路径）<input id="probeVocabulary" autocomplete="off" placeholder="cl100k_base 或 o200k_base .tiktoken"></label>
     </div>
-    <label><input type="checkbox" id="probeEnroll">将合格结果加入可信基线（至少 3 次独立手动采样；不要用可疑渠道建立基线）</label>
-    <p>最多 12 次请求，每次输出上限 384 Token，包含两次长前缀缓存测试。按端点计费，取消前发出的请求仍可能扣费。总超时 3 分钟。</p>
+    <datalist id="probeLabels"></datalist>
+    <div id="probeBankInfo">
+     <details><summary id="probeCoverage">内置库覆盖范围</summary><p id="probeSupported"></p></details>
+     <p>3 条独立数字挑战，每次最多输出 2,048 Token。仅支持库内精确模型 ID；弱证据或冲突拒判。不测试工具、缓存或能力，不更改个人基线。</p>
+    </div>
+    <label id="probeEnrollRow" hidden><input type="checkbox" id="probeEnroll">将合格结果加入可信基线（至少 3 次独立手动采样；不要用可疑渠道建立基线）</label>
+    <p id="probePersonalCost" hidden>最多 12 次请求，每次输出上限 384 Token，包含两次长前缀缓存测试。</p>
+    <p>按端点计费，取消前发出的请求仍可能扣费。总超时 3 分钟。</p>
     <label><input type="checkbox" id="probeAccept">我有权测试该端点，已核对地址并同意本次消耗</label>
     <button id="probeRun" disabled>开始本次检测</button>
    </section>

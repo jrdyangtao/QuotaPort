@@ -147,6 +147,7 @@ const (
 )
 
 type modelReport struct {
+	Bank                                                                  *bankDecision `json:",omitempty"`
 	At                                                                    int64
 	Channel, Model, Protocol                                              string
 	Reasoning, CacheWritten, ReasoningReports, CacheReports, WriteReports int
@@ -167,20 +168,23 @@ type modelReport struct {
 }
 
 func (r modelReport) issue() bool {
-	return r.Fault != "" && r.Fault != "已取消" && !r.Incomplete || r.Identity == "身份疑点" || r.Ability == "能力下降迹象"
+	return r.Bank != nil && r.Bank.Candidate != "" && r.Bank.Candidate != r.Model || r.Fault != "" && r.Fault != "已取消" && !r.Incomplete || r.Identity == "身份疑点" || r.Ability == "能力下降迹象"
 }
 func (r modelReport) complete() bool {
-	return r.Requests == 12 && r.Fault == "" && r.Features.Numeric && r.Features.Behavior && r.Features.Tokenizer && r.Answered == 3 && r.Metered == r.Requests
+	return r.Bank == nil && r.Requests == 12 && r.Fault == "" && r.Features.Numeric && r.Features.Behavior && r.Features.Tokenizer && r.Answered == 3 && r.Metered == r.Requests
 }
 func (r *modelReport) evaluate(history []modelReport, enroll bool) {
 	r.ReviewIdentity, r.ReviewAbility, r.Reference = false, false, false
 	r.Cohort = ""
 	r.Identity, r.Ability, r.Numbers, r.Tokens, r.Behavior = unknown, unknown, unknown, unknown, unknown
+	if r.Bank != nil {
+		return
+	}
 	var refs []modelReport
 	var previous *modelReport
 	for i := len(history) - 1; i >= 0; i-- {
 		p := &history[i]
-		if p.Channel != r.Channel || p.Model != r.Model || protocolName(p.Protocol) != protocolName(r.Protocol) {
+		if p.Bank != nil || p.Channel != r.Channel || p.Model != r.Model || protocolName(p.Protocol) != protocolName(r.Protocol) {
 			continue
 		}
 		if previous == nil {
