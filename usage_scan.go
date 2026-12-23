@@ -19,6 +19,7 @@ import (
 type usageIndex struct {
 	orca            orcaCache
 	watch           map[string]bool
+	modelFiles      map[string]bool
 	db              *usageDB
 	home            string
 	config          UsageConfig
@@ -91,6 +92,20 @@ func (u *usageIndex) sources() ([]string, int) {
 		dirs = append(dirs, "~/.claude/projects")
 	}
 	n := len(dirs)
+	for _, home := range u.config.CodexHomes {
+		if strings.HasPrefix(home, "~/") {
+			home = filepath.Join(u.home, home[2:])
+		}
+		for _, sub := range []string{"sessions", "archived_sessions"} {
+			d := filepath.Join(home, sub)
+			if sub == "archived_sessions" {
+				if _, err := os.Lstat(d); os.IsNotExist(err) {
+					continue
+				}
+			}
+			dirs = append(dirs, d)
+		}
+	}
 	dirs = append(dirs, u.config.Paths...)
 	seen := map[string]bool{}
 	for i, path := range dirs {
@@ -148,6 +163,7 @@ func readUsageFile(path string, prev usageCursor, force bool, roots rootCache) (
 	if err != nil || !info.Mode().IsRegular() {
 		return prev, nil, errIndex
 	}
+	force = force || !prev.IndexedModels
 	size, stamp := info.Size(), info.ModTime().UnixNano()
 	ino := uint64(info.Sys().(*syscall.Stat_t).Ino)
 	if !force && prev.Inode == ino && prev.Size == size && prev.Modified == stamp {
@@ -166,6 +182,7 @@ func readUsageFile(path string, prev usageCursor, force bool, roots rootCache) (
 	c := usageCursor{Session: identity("file", strings.TrimSuffix(filepath.Base(path), ".zst"))}
 	if !force && !packed && ino == prev.Inode && prev.Offset > 0 && size > prev.Size && prev.Tail != "" && tailMark(f, prev.Offset) == prev.Tail {
 		c = prev
+		c.Track.Changes = append([]modelChange(nil), prev.Track.Changes...)
 	}
 	if _, e := f.Seek(c.Offset, io.SeekStart); e != nil {
 		return prev, nil, e
@@ -222,6 +239,10 @@ func readUsageFile(path string, prev usageCursor, force bool, roots rootCache) (
 	if limited != nil && limited.N == 0 {
 		return prev, nil, errIndex
 	}
+	c.IndexedModels = true
+	if c.Track.At > 0 {
+		c.Track.Home = codexRoot(path)
+	}
 	c.Size = size
 	c.Modified = stamp
 	c.Inode = ino
@@ -236,6 +257,8 @@ func (u *usageIndex) scan(force bool, progress func(int, int)) (bool, error) {
 	}
 	files, bad := u.sources()
 	u.watch = map[string]bool{}
+	oldFiles := u.modelFiles
+	u.modelFiles = map[string]bool{}
 	since := time.Now().Add(-sessionTTL).UnixNano()
 	changed := false
 	events := map[string]usageRecord{}
@@ -283,6 +306,10 @@ func (u *usageIndex) scan(force bool, progress func(int, int)) (bool, error) {
 			bad++
 			continue
 		}
+		if c.Track.At > 0 {
+			changed = changed || !oldFiles[id]
+			u.modelFiles[id] = true
+		}
 		if !u.config.DisableSessions && c.Modified >= since && sessionCandidate(path) {
 			u.watch[path] = true
 		}
@@ -292,6 +319,7 @@ func (u *usageIndex) scan(force bool, progress func(int, int)) (bool, error) {
 		if batch == nil {
 			continue
 		}
+		changed = changed || c.Track.At != 0 || u.cursors[id].Track.At != 0
 		cursors[id] = c
 		for k, v := range batch {
 			old, ok := events[k]
@@ -317,7 +345,7 @@ func (u *usageIndex) scan(force bool, progress func(int, int)) (bool, error) {
 	if err := commit(); err != nil {
 		return changed, err
 	}
-	changed = changed || len(files) != u.files || bad != u.problems
+	changed = changed || len(oldFiles) != len(u.modelFiles) || len(files) != u.files || bad != u.problems
 	u.files = len(files)
 	u.problems = bad
 	return changed, nil

@@ -66,6 +66,7 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 	tick := time.NewTicker(8 * time.Second)
 	defer tick.Stop()
 	var lastDay string
+	var nextExpiry int64
 	var failed bool
 	progress := func(done, total int) {
 		if latest != nil {
@@ -80,6 +81,15 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 		t := time.Now()
 		lastDay = t.Format(time.DateOnly)
 		latest = u.snapshot(t)
+		nextExpiry = 0
+		for _, row := range latest.Models {
+			for _, c := range row.Changes {
+				expiry := c.At + int64(24*time.Hour/time.Millisecond)
+				if !c.Applied && expiry >= t.UnixMilli() && (nextExpiry == 0 || expiry < nextExpiry) {
+					nextExpiry = expiry
+				}
+			}
+		}
 		if !u.config.DisableSessions && !u.config.Paused {
 			tracker.index(latest)
 		}
@@ -155,7 +165,7 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 			replies <- usageUpdate{sessions: &sessionFeed{}, script: "window.receiveSessions?.({})"}
 			continue
 		}
-		if changed || latest == nil || failed || cmd.Action != "" || time.Now().Format(time.DateOnly) != lastDay {
+		if changed || latest == nil || nextExpiry != 0 && time.Now().UnixMilli() > nextExpiry || failed || cmd.Action != "" || time.Now().Format(time.DateOnly) != lastDay {
 			publish(msg)
 		}
 		failed = false

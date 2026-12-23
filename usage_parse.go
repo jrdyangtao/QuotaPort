@@ -43,6 +43,8 @@ type usageRecord struct {
 func (r usageRecord) total() int64 { return r.In + r.Out + r.Other }
 
 type usageCursor struct {
+	IndexedModels                 bool
+	Track                         modelTrack
 	Size, Modified, Offset        int64
 	Inode                         uint64
 	Tail, Session, Project, Model string
@@ -51,15 +53,25 @@ type usageCursor struct {
 	Fork                          int64
 	Bad                           int
 }
+type turnSettings struct {
+	Model  string
+	Effort string `json:"reasoning_effort"`
+}
 type usageLine struct {
 	Type, Timestamp, Cwd, SessionID, RequestID, UUID string
 	Payload                                          struct {
 		ID, Cwd, Model, Type, Timestamp string
-		Fork                            string `json:"forked_from_id"`
+		Provider                        string `json:"model_provider"`
+		Effort                          string
+		Reasoning                       string                          `json:"reasoning_effort"`
+		Settings                        turnSettings                    `json:"thread_settings"`
+		Collaboration                   struct{ Settings turnSettings } `json:"collaboration_mode"`
+		Fork                            string                          `json:"forked_from_id"`
 		Info                            *struct {
-			Model string
-			Total *tokenCounts `json:"total_token_usage"`
-			Last  *tokenCounts `json:"last_token_usage"`
+			Model  string
+			Window int64        `json:"model_context_window"`
+			Total  *tokenCounts `json:"total_token_usage"`
+			Last   *tokenCounts `json:"last_token_usage"`
 		}
 	}
 	Message struct {
@@ -83,7 +95,8 @@ func identity(values ...any) string {
 	return fmt.Sprintf("%x", h[:16])
 }
 func modelName(s string) string {
-	if s == "" || len(s) > 160 || strings.ContainsAny(s, "\x00\r\n") {
+	low := strings.ToLower(s)
+	if s == "" || len(s) > 160 || strings.ContainsAny(s, "\x00\r\n") || strings.HasPrefix(low, "sk-") || strings.HasPrefix(low, "bearer ") || strings.Contains(low, "://") {
 		return "未知模型"
 	}
 	return s
@@ -169,7 +182,7 @@ func (c rootCache) root(path string) string {
 }
 func (c *usageCursor) parse(raw []byte, roots rootCache) (string, usageRecord) {
 	var r usageRecord
-	if !bytes.Contains(raw, []byte("token_count")) && !bytes.Contains(raw, []byte("turn_context")) && !bytes.Contains(raw, []byte("session_meta")) && !bytes.Contains(raw, []byte("\"usage\"")) {
+	if !bytes.Contains(raw, []byte("thread_settings_applied")) && !bytes.Contains(raw, []byte("token_count")) && !bytes.Contains(raw, []byte("turn_context")) && !bytes.Contains(raw, []byte("session_meta")) && !bytes.Contains(raw, []byte("\"usage\"")) {
 		return "", r
 	}
 	var l usageLine
@@ -196,7 +209,9 @@ func (c *usageCursor) parse(raw []byte, roots rootCache) (string, usageRecord) {
 		if p.Model != "" {
 			c.Model = modelName(p.Model)
 		}
+		c.observe(l, ts)
 	case "event_msg":
+		c.observe(l, ts)
 		if p.Type != "token_count" || p.Info == nil {
 			return "", r
 		}

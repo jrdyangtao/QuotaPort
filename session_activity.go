@@ -528,8 +528,15 @@ func (t *sessionTracker) discover(u *usageIndex, now time.Time) {
 			}
 		}
 	}
+	homes := u.config.CodexHomes
 	if u.config.Codex {
-		base := filepath.Join(u.home, ".codex", "sessions")
+		homes = append([]string{"~/.codex"}, homes...)
+	}
+	for _, home := range homes {
+		if strings.HasPrefix(home, "~/") {
+			home = filepath.Join(u.home, home[2:])
+		}
+		base := filepath.Join(home, "sessions")
 		inspect(base)
 		inspect(filepath.Join(base, now.Format("2006/01/02")))
 		if now.UTC().Day() != now.Day() {

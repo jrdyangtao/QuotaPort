@@ -34,6 +34,8 @@ type ProjectRule struct {
 	Hidden              bool
 }
 type UsageConfig struct {
+	CodexHomes                     []string
+	ModelNotify                    bool
 	Orca                           orcaOptions
 	DisableSessions, SessionTitles bool
 	Codex, Claude, Paused          bool
@@ -48,10 +50,10 @@ func defaultUsage() UsageConfig {
 	return UsageConfig{Codex: true, Claude: true, Paths: []string{}, Currency: "USD", Rate: 7, Prices: map[string]Price{}, Projects: map[string]ProjectRule{}}
 }
 func (c UsageConfig) valid() bool {
-	if !c.Orca.valid() || c.Currency != "USD" && c.Currency != "CNY" || c.Rate <= 0 || c.Rate > 10000 || c.Subscription < 0 || c.Subscription > 1e7 || len(c.Paths) > 32 || len(c.Prices) > 500 || len(c.Projects) > 5000 {
+	if !c.Orca.valid() || c.Currency != "USD" && c.Currency != "CNY" || c.Rate <= 0 || c.Rate > 10000 || c.Subscription < 0 || c.Subscription > 1e7 || len(c.CodexHomes) > 32 || len(c.Paths) > 32 || len(c.Prices) > 500 || len(c.Projects) > 5000 {
 		return false
 	}
-	for _, path := range c.Paths {
+	for _, path := range append(append([]string{}, c.Paths...), c.CodexHomes...) {
 		if !(filepath.IsAbs(path) || strings.HasPrefix(path, "~/")) || len(path) > 2048 || filepath.Clean(path) == "/" || filepath.Clean(path) == "~" || strings.Contains(path, "..") || strings.ContainsAny(path, "\x00\r\n") {
 			return false
 		}
@@ -140,6 +142,7 @@ type usageBucket struct {
 	Last int64
 }
 type usageSnapshot struct {
+	Models          []sessionEvidence
 	Orca            *orcaView
 	Config          UsageConfig
 	Rows            []*usageBucket
@@ -150,7 +153,7 @@ type usageSnapshot struct {
 }
 
 func (u *usageIndex) snapshot(now time.Time) *usageSnapshot {
-	s := &usageSnapshot{Orca: u.orca.view, Config: u.config, Files: u.files, Problems: u.problems, At: now.Unix(), Prices: builtinPrices, Rows: []*usageBucket{}, Projects: []string{}}
+	s := &usageSnapshot{Models: u.modelSessions(), Orca: u.orca.view, Config: u.config, Files: u.files, Problems: u.problems, At: now.Unix(), Prices: builtinPrices, Rows: []*usageBucket{}, Projects: []string{}}
 	groups := map[bucketKey]*usageBucket{}
 	seen := map[string]bool{}
 	type priceInfo struct {
@@ -202,13 +205,16 @@ type usageWindow struct {
 	Top      []usageRank
 }
 type usagePanel struct {
-	ByBot    bool `json:",omitempty"`
-	At       int64
-	Paused   bool
-	Currency string
-	Rate     float64
-	Windows  map[string]*usageWindow
-	Error    string
+	ModelIssues int
+	ModelLatest int64 `json:"-"`
+	ModelNotify bool  `json:"-"`
+	ByBot       bool  `json:",omitempty"`
+	At          int64
+	Paused      bool
+	Currency    string
+	Rate        float64
+	Windows     map[string]*usageWindow
+	Error       string
 }
 
 func mondayIndex(t time.Time) int { return (int(t.Weekday()) + 6) % 7 }
@@ -223,6 +229,8 @@ func (s *usageSnapshot) panel(now time.Time) *usagePanel {
 		first = time.Unix(s.Rows[n-1].Last, 0).In(d.Location())
 	}
 	p := &usagePanel{ByBot: s.byBot(), At: s.At, Paused: s.Config.Paused, Currency: s.Config.Currency, Rate: s.Config.Rate, Windows: map[string]*usageWindow{}}
+	p.ModelIssues, p.ModelLatest = s.modelAlerts(now)
+	p.ModelNotify = s.Config.ModelNotify
 	day := d.Format(time.DateOnly)
 	months := max(1, 12*(d.Year()-first.Year())+int(d.Month()-first.Month())+1)
 	for key, span := range map[string]struct {
