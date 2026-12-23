@@ -32,10 +32,10 @@ $('probeOpen').onclick=()=>{
     $('probeForm').hidden=false;$('probeOpen').textContent='收起';$('probeURL').focus();
 };
 $('probeAccept').onchange=()=>{$('probeRun').disabled=!$('probeAccept').checked||book.busy};
-for(const id of ['probeURL','probeModel','probeKey','probeVocabulary','probeEnroll'])$(id).oninput=()=>{$('probeAccept').checked=false;$('probeRun').disabled=true};
+for(const id of ['probeProtocol','probeURL','probeModel','probeKey','probeVocabulary','probeEnroll'])$(id).oninput=()=>{$('probeAccept').checked=false;$('probeRun').disabled=true};
 $('probeRun').onclick=()=>{
     if(book.busy||!$('probeAccept').checked)return;
-    const probe={Endpoint:$('probeURL').value.trim(),Model:$('probeModel').value.trim(),Secret:$('probeKey').value,Vocabulary:$('probeVocabulary').value.trim(),Enroll:$('probeEnroll').checked,Confirm:true};
+    const probe={Protocol:$('probeProtocol').value,Endpoint:$('probeURL').value.trim(),Model:$('probeModel').value.trim(),Secret:$('probeKey').value,Vocabulary:$('probeVocabulary').value.trim(),Enroll:$('probeEnroll').checked,Confirm:true};
     window.closeProbeForm();post({action:'probeStart',probe});
 };
 $('probeCancel').onclick=()=>post({action:'probeCancel'});
@@ -44,6 +44,10 @@ $('probeClear').onclick=()=>{
     clearing=true;$('probeClear').textContent='再次点击清除全部基线与历史';
     setTimeout(()=>{clearing=false;$('probeClear').textContent='清除检测历史…'},4500);
 };
+function metering(r){
+    const part=(n,count)=>count?`${n}（${count} 次报告）`:'未知';
+    return `计量 ${value(r.Usage)}（${r.Metered}/${r.Requests}） · 已报输入 ${r.Input} / 输出 ${r.Output} · 缓存读取 ${part(r.Cached,r.CacheReports)} / 写入 ${part(r.CacheWritten,r.WriteReports)} · 推理 ${part(r.Reasoning,r.ReasoningReports)}`;
+}
 function entry(r){
     const f=r.Features,bpe=!r.Vocabulary||!f.Tokenizer?'未知':`${esc(r.Vocabulary)} · ${r.Expected.join('/')===f.Delta.join('/')?'吻合':'不吻合'}（期望 ${esc(r.Expected.join('/'))}）`;
     const fault=r.Incomplete||r.Fault==='已取消'?esc(r.Fault):r.Fault?'渠道异常 · '+esc(r.Fault):'无已知传输错误';
@@ -53,18 +57,18 @@ function entry(r){
       <div>十区间频数 ${f.Numeric?esc(f.Histogram.join(' / ')):'未知'} · 选择位型 ${f.Behavior?esc(Number(f.Choices).toString(2).padStart(12,'0')):'未知'}</div>
       <div>输入差分 ${f.Tokenizer?esc(f.Delta.join('/')):'未知'} · 本地 BPE ${bpe}</div>
       <div>数学 / 排序逻辑 / 最短路径：${esc(r.Results.join(' / '))}　工具 ${value(r.Tool)} · 流式 ${value(r.Stream)}</div>
-      <div>计量 ${value(r.Usage)}（${r.Metered}/${r.Requests}） · 缓存 ${value(r.Cache)} · 已报输入 ${r.Input} / 输出 ${r.Output} / 缓存读取 ${r.Cached}</div></div>`;
+      <div>${metering(r)} · ${value(r.Cache)}</div></div>`;
 }
 function history(list){
     const groups=new Map();let requests=0,tokens=0,metered=0;
     for(const r of [...list].reverse()){
-        const key=r.Channel+':'+r.Model;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
+        const key=(r.Protocol||'chat')+':'+r.Channel+':'+r.Model;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
         requests+=r.Requests;tokens+=r.Input+r.Output;metered+=r.Metered;
     }
     $('probeTotals').textContent=`最近 ${list.length} 次检测 · ${requests} 次请求 · 已报 ${tokens.toLocaleString()} Token（${requests-metered} 次计量未知）。不计入普通会话。`;
     refreshDetails('probeHistory',[...groups].map(([key,rows])=>{
         const r=rows[0],samples=rows.filter(x=>x.Reference).length,trend=rows.slice(0,30).reverse().map(x=>`<i class="${x.Answered===3?'':'gap'}" title="${date(x.At)} · ${x.Answered===3?x.Passed+'/3':'未知'}" style="height:${x.Answered===3?3+x.Passed*10:2}px"></i>`).join('');
-        return `<details data-key="${esc(key)}"><summary><span>${r.Fault?esc(r.Fault):value(r.Identity)+' · '+value(r.Ability)}</span><b>${esc(r.Model)}</b> · 渠道 ${esc(r.Channel.slice(0,10))} · ${rows.length} 次 · 基线 ${Math.min(samples,3)}/3</summary>
+        return `<details data-key="${esc(key)}"><summary><span>${r.Fault?esc(r.Fault):value(r.Identity)+' · '+value(r.Ability)}</span><b>${esc(r.Model)}</b> · ${r.Protocol==='responses'?'Responses':'Chat'} · 渠道 ${esc(r.Channel.slice(0,10))} · ${rows.length} 次 · 基线 ${Math.min(samples,3)}/3</summary>
           <p>账号未绑定（未知） · 近 30 次答对题数，左早右新，灰线为证据不足。相符不证明真实身份；异常请手动复核。</p><div class="probeTrend">${trend}</div>${rows.map(entry).join('')}</details>`;
     }).join(''));
 }

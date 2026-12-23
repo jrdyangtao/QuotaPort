@@ -17,46 +17,96 @@ import (
 // This is a deliberately separate input type. There is no access to the
 // site's management client, credential vault, session data or account IDs.
 type probeInput struct {
-	Endpoint, Model, Secret, Vocabulary string
-	Confirm, Enroll                     bool
+	Endpoint, Model, Secret, Vocabulary, Protocol string
+	Confirm, Enroll                               bool
 }
 
-func (p probeInput) valid() bool {
+const (
+	chatProtocol      = "chat"
+	responsesProtocol = "responses"
+)
+
+// Old history and bridge messages predate the protocol selector and are Chat only.
+func protocolName(protocol string) string {
+	if protocol == "" {
+		return chatProtocol
+	}
+	return protocol
+}
+
+func (p probeInput) endpoint() string {
 	u, err := url.Parse(p.Endpoint)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(p.Endpoint, "?#%\\") || len(p.Endpoint) > 512 || u.Path != "/v1/chat/completions" && u.Path != "/chat/completions" {
-		return false
+	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(p.Endpoint, "?#%\\") || len(p.Endpoint) > 512 || strings.HasSuffix(u.Host, ":") {
+		return ""
 	}
 	if u.Scheme != "https" && !(u.Scheme == "http" && net.ParseIP(u.Hostname()).IsLoopback()) {
-		return false
+		return ""
 	}
-	return p.Confirm && p.Model != "" && safeSlug(p.Model) == p.Model && len(p.Secret) <= 4096 && !strings.ContainsAny(p.Secret, "\r\n\t ") && (p.Secret == "" || !strings.Contains(p.Model, p.Secret))
+	var path string
+	switch protocolName(p.Protocol) {
+	case chatProtocol:
+		path = "/chat/completions"
+	case responsesProtocol:
+		path = "/responses"
+	default:
+		return ""
+	}
+	switch strings.TrimSuffix(u.Path, "/") {
+	case "", "/v1":
+		u.Path = "/v1" + path
+	case path, "/v1" + path:
+		u.Path = strings.TrimSuffix(u.Path, "/")
+	default:
+		return ""
+	}
+	u.Host = strings.ToLower(u.Host)
+	return u.String()
+}
+func (p probeInput) valid() bool {
+	return p.Confirm && p.endpoint() != "" && p.Model != "" && safeSlug(p.Model) == p.Model && len(p.Secret) <= 4096 && !strings.ContainsAny(p.Secret, "\r\n\t ") && (p.Secret == "" || !strings.Contains(p.Model, p.Secret))
 }
 
+type outputDetails struct {
+	Reasoning *int `json:"reasoning_tokens"`
+}
+type inputDetails struct {
+	Cached  *int `json:"cached_tokens"`
+	Written *int `json:"cache_write_tokens"`
+}
 type probeUsage struct {
-	Input   int `json:"prompt_tokens"`
-	Output  int `json:"completion_tokens"`
-	Total   int `json:"total_tokens"`
-	Details struct {
-		Cached *int `json:"cached_tokens"`
-	} `json:"prompt_tokens_details"`
+	Input         int           `json:"prompt_tokens"`
+	Output        int           `json:"completion_tokens"`
+	Total         int           `json:"total_tokens"`
+	Details       inputDetails  `json:"prompt_tokens_details"`
+	OutputDetails outputDetails `json:"completion_tokens_details"`
 }
 
 func (u *probeUsage) valid() bool {
-	if u == nil || u.Input <= 0 || u.Input > 1e7 || u.Output <= 0 || u.Output > 384 || u.Total != u.Input+u.Output {
+	return u.within(384)
+}
+func (u *probeUsage) within(limit int) bool {
+	if u == nil || u.Input <= 0 || u.Input > 1e7 || u.Output <= 0 || u.Output > limit || u.Total != u.Input+u.Output {
 		return false
 	}
-	n := u.Details.Cached
-	return n == nil || *n >= 0 && *n <= u.Input
+	for _, n := range []*int{u.Details.Cached, u.Details.Written} {
+		if n != nil && (*n < 0 || *n > u.Input) {
+			return false
+		}
+	}
+	n := u.OutputDetails.Reasoning
+	return n == nil || *n >= 0 && *n <= u.Output
 }
 
+type probeTool struct {
+	Type, ID string
+	Function struct{ Name, Arguments string }
+}
 type probeMessage struct {
 	Content string
-	Calls   []struct {
-		Type, ID string
-		Function struct{ Name, Arguments string }
-	} `json:"tool_calls"`
+	Calls   []probeTool `json:"tool_calls"`
 }
 type probeReply struct {
+	Error   any `json:"error"`
 	Usage   *probeUsage
 	Choices []struct {
 		Message, Delta probeMessage
@@ -83,7 +133,7 @@ func readStream(b []byte) (*probeUsage, bool) {
 			continue
 		}
 		var frame probeReply
-		if json.Unmarshal(payload, &frame) != nil || len(frame.Choices) > 1 || frame.Choices == nil {
+		if json.Unmarshal(payload, &frame) != nil || frame.Error != nil || len(frame.Choices) > 1 || frame.Choices == nil {
 			return nil, false
 		}
 		if frame.Usage != nil {
@@ -109,7 +159,7 @@ func readStream(b []byte) (*probeUsage, bool) {
 	return usage, done && finished && chunks >= 2 && strings.TrimSpace(text.String()) == "TIDE"
 }
 func validTool(m probeMessage) bool {
-	if len(m.Calls) != 1 {
+	if len(m.Calls) != 1 || strings.TrimSpace(m.Content) != "" {
 		return false
 	}
 	c := m.Calls[0]
@@ -117,19 +167,39 @@ func validTool(m probeMessage) bool {
 	return c.ID != "" && c.Type == "function" && c.Function.Name == "record_color" && json.Unmarshal([]byte(c.Function.Arguments), &args) == nil && len(args) == 1 && args["color"] == "teal"
 }
 func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, prompt string, r *modelReport) (probeMessage, *probeUsage, error) {
-	data := Fields{"model": p.Model, "messages": []Fields{{"role": "user", "content": prompt}}, "max_completion_tokens": 384}
+	responses := p.Protocol == responsesProtocol
+	maxOutput := 384
+	data := Fields{"model": p.Model, "store": false}
+	if responses {
+		data["input"] = prompt
+		data["max_output_tokens"] = maxOutput
+	} else {
+		data["messages"] = []Fields{{"role": "user", "content": prompt}}
+		data["max_completion_tokens"] = maxOutput
+	}
 	switch kind {
 	case "stream":
 		data["stream"] = true
-		data["stream_options"] = Fields{"include_usage": true}
+		if !responses {
+			data["stream_options"] = Fields{"include_usage": true}
+		}
 	case "tool":
-		data["tools"] = []Fields{{"type": "function", "function": Fields{"name": "record_color", "parameters": Fields{"type": "object", "properties": Fields{"color": Fields{"type": "string"}}, "required": []string{"color"}, "additionalProperties": false}}}}
-		data["tool_choice"] = Fields{"type": "function", "function": Fields{"name": "record_color"}}
+		fn := Fields{"name": "record_color", "parameters": Fields{"type": "object", "properties": Fields{"color": Fields{"type": "string"}}, "required": []string{"color"}, "additionalProperties": false}}
+		if responses {
+			fn["type"] = "function"
+			fn["strict"] = true
+			data["tools"] = []Fields{fn}
+			data["tool_choice"] = Fields{"type": "function", "name": "record_color"}
+			data["parallel_tool_calls"] = false
+		} else {
+			data["tools"] = []Fields{{"type": "function", "function": fn}}
+			data["tool_choice"] = Fields{"type": "function", "function": Fields{"name": "record_color"}}
+		}
 	}
 	var msg probeMessage
 	raw, _ := json.Marshal(data)
-	req, err := http.NewRequestWithContext(ctx, "POST", p.Endpoint, bytes.NewReader(raw))
-	if err != nil {
+	req, err := http.NewRequestWithContext(ctx, "POST", p.endpoint(), bytes.NewReader(raw))
+	if err != nil || req.URL.Host == "" {
 		return msg, nil, errors.New("端点格式错误")
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -155,7 +225,9 @@ func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, pro
 	}
 	var usage *probeUsage
 	var verdict error
-	if kind == "stream" {
+	if responses {
+		msg, usage, verdict = decodeResponse(body, kind, res.Header.Get("Content-Type"), r)
+	} else if kind == "stream" {
 		var ok bool
 		usage, ok = readStream(body)
 		if !ok || !strings.EqualFold(strings.TrimSpace(strings.Split(res.Header.Get("Content-Type"), ";")[0]), "text/event-stream") {
@@ -166,7 +238,7 @@ func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, pro
 		}
 	} else {
 		var reply probeReply
-		if json.Unmarshal(body, &reply) != nil || len(reply.Choices) != 1 {
+		if json.Unmarshal(body, &reply) != nil || reply.Error != nil || len(reply.Choices) != 1 {
 			return msg, nil, errors.New("响应结构不完整")
 		}
 		usage = reply.Usage
@@ -186,12 +258,21 @@ func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, pro
 			verdict = errors.New("回答缺失或被截断")
 		}
 	}
-	if usage.valid() {
+	if usage.within(maxOutput) {
 		r.Metered++
 		r.Input += usage.Input
 		r.Output += usage.Output
 		if n := usage.Details.Cached; n != nil {
 			r.Cached += *n
+			r.CacheReports++
+		}
+		if n := usage.Details.Written; n != nil {
+			r.CacheWritten += *n
+			r.WriteReports++
+		}
+		if n := usage.OutputDetails.Reasoning; n != nil {
+			r.Reasoning += *n
+			r.ReasoningReports++
 		}
 	} else if usage != nil {
 		verdict = errors.New("用量字段不一致")
@@ -210,7 +291,7 @@ func runProbe(ctx context.Context, p probeInput, progress func(int)) (modelRepor
 	if err != nil {
 		return r, err
 	}
-	r = modelReport{Channel: identity("endpoint", p.Endpoint), Model: p.Model, Vocabulary: name, Expected: expected, At: time.Now().UnixMilli(), Tool: unknown, Stream: unknown, Cache: unknown, Usage: unknown}
+	r = modelReport{Protocol: protocolName(p.Protocol), Channel: identity("endpoint", p.endpoint()), Model: p.Model, Vocabulary: name, Expected: expected, At: time.Now().UnixMilli(), Tool: unknown, Stream: unknown, Cache: unknown, Usage: unknown}
 	tr := &http.Transport{TLSHandshakeTimeout: 10 * time.Second, MaxResponseHeaderBytes: 32 << 10, DisableCompression: true}
 	defer tr.CloseIdleConnections()
 	client := &http.Client{Timeout: 30 * time.Second, Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}

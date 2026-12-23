@@ -123,7 +123,7 @@ func (b *modelBook) issues(now time.Time) int {
 	n := 0
 	for i := len(b.history) - 1; i >= 0; i-- {
 		r := b.history[i]
-		key := r.Channel + ":" + r.Model
+		key := protocolName(r.Protocol) + ":" + r.Channel + ":" + r.Model
 		if seen[key] || r.At < now.Add(-24*time.Hour).UnixMilli() || r.Fault == "已取消" {
 			continue
 		}

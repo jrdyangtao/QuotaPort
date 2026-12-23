@@ -94,10 +94,11 @@
   </article>
   <article class="uCard">
    <div class="uHead"><h2>渠道检测</h2><button id="probeOpen">手动检测 / 复核…</button></div>
-   <p>仅向你指定的 Chat Completions 端点发送合成题目。没有内置身份库；基线只反映这个端点与模型的历史表现。</p>
+   <p>仅向指定端点发送合成题目；不自动切换协议或重试。没有内置身份库；基线只反映这个端点与模型的历史表现。</p>
    <section id="probeForm" hidden>
     <div class="probeFields">
-     <label>完整 HTTPS 地址<input type="url" id="probeURL" autocomplete="off" placeholder="https://…/v1/chat/completions" spellcheck="false"></label>
+     <label>接口协议<select id="probeProtocol"><option value="chat">Chat Completions</option><option value="responses">Responses</option></select></label>
+     <label>HTTPS 根地址、/v1 或完整端点<input type="url" id="probeURL" autocomplete="off" placeholder="https://models.example.org/v1" spellcheck="false"></label>
      <label>请求模型<input id="probeModel" maxlength="96" autocomplete="off" placeholder="精确模型 ID" spellcheck="false"></label>
      <label>模型 API 密钥（仅本次）<input type="password" id="probeKey" maxlength="4096" autocomplete="new-password" placeholder="不要使用管理密钥"></label>
      <label>本地词表（可选，绝对路径）<input id="probeVocabulary" autocomplete="off" placeholder="cl100k_base 或 o200k_base .tiktoken"></label>

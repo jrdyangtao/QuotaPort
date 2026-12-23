@@ -147,22 +147,23 @@ const (
 )
 
 type modelReport struct {
-	At                                           int64
-	Channel, Model                               string
-	Requests, Metered, Input, Output, Cached     int
-	Fault                                        string
-	Incomplete                                   bool
-	Tool, Stream, Cache, Usage                   string
-	Passed, Answered                             int
-	Results                                      [3]string
-	Features                                     fingerprint
-	Vocabulary                                   string
-	Expected                                     [2]int
-	Reference                                    bool
-	Baseline                                     int
-	Cohort                                       string
-	Numbers, Behavior, Tokens, Identity, Ability string
-	ReviewIdentity, ReviewAbility                bool
+	At                                                                    int64
+	Channel, Model, Protocol                                              string
+	Reasoning, CacheWritten, ReasoningReports, CacheReports, WriteReports int
+	Requests, Metered, Input, Output, Cached                              int
+	Fault                                                                 string
+	Incomplete                                                            bool
+	Tool, Stream, Cache, Usage                                            string
+	Passed, Answered                                                      int
+	Results                                                               [3]string
+	Features                                                              fingerprint
+	Vocabulary                                                            string
+	Expected                                                              [2]int
+	Reference                                                             bool
+	Baseline                                                              int
+	Cohort                                                                string
+	Numbers, Behavior, Tokens, Identity, Ability                          string
+	ReviewIdentity, ReviewAbility                                         bool
 }
 
 func (r modelReport) issue() bool {
@@ -179,7 +180,7 @@ func (r *modelReport) evaluate(history []modelReport, enroll bool) {
 	var previous *modelReport
 	for i := len(history) - 1; i >= 0; i-- {
 		p := &history[i]
-		if p.Channel != r.Channel || p.Model != r.Model {
+		if p.Channel != r.Channel || p.Model != r.Model || protocolName(p.Protocol) != protocolName(r.Protocol) {
 			continue
 		}
 		if previous == nil {

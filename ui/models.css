@@ -9,7 +9,7 @@
 #modelPage .attention,#probeForm p{color:var(--warn)}
 #probeForm{padding:12px;background:var(--wash);border-radius:10px}
 .probeFields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.probeFields input{display:block;width:100%;margin-top:4px;padding:7px 10px;min-width:0}
+.probeFields :is(input,select){display:block;width:100%;margin-top:4px;padding:7px 10px;min-width:0}
 #probeRun{margin-left:12px}#probeRun:not(:disabled),#probeOpen{color:var(--teal)}
 #modelPage .probeTrend{display:flex;align-items:end;gap:3px;min-height:35px;margin:8px 0}
 .probeTrend i{display:block;flex:1;max-width:22px;background:var(--teal);border-radius:3px 3px 0 0}

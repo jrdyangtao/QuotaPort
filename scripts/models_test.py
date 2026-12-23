@@ -41,8 +41,17 @@ with sync_playwright() as pw:
     p.click("#probeRun")
     assert p.input_value("#probeKey") == ""
     assert p.evaluate("events.at(-1)") == dict(action="probeStart", probe=dict(
-        Endpoint="https://models.example.org/v1/chat/completions", Model="beta", Secret="mock-example-only",
+        Protocol="chat", Endpoint="https://models.example.org/v1/chat/completions", Model="beta", Secret="mock-example-only",
         Enroll=False, Confirm=True, Vocabulary=""))
+    p.click("#probeOpen")
+    p.fill("#probeURL", "https://models.example.org/v1")
+    p.check("#probeAccept")
+    p.select_option("#probeProtocol", "responses")
+    assert p.is_disabled("#probeRun")
+    p.check("#probeAccept")
+    p.click("#probeRun")
+    assert p.evaluate("events.at(-1).probe.Protocol") == "responses"
+    assert p.evaluate("events.at(-1).probe.Secret") == ""
     p.evaluate("receiveProbes({step:4,busy:true})")
     p.click("#probeCancel")
     assert p.evaluate("events.at(-1).action") == "probeCancel"
