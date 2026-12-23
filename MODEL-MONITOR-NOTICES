@@ -1,0 +1,35 @@
+QuotaPort model monitor: reference projects
+
+The monitor is implemented independently. These notices acknowledge the
+upstream code, not a license for third-party data, names, or model outputs.
+No upstream prompt banks, weights, captures or tokenizer files are bundled.
+
+https://github.com/kiyoakii/is-gpt-nerfed   ff0d7c0c8fdc8713273b6570b1ada1838eaad84c
+https://github.com/xqy2006/ModelTrace       c7faf6b1e152a28a06702c094ec2b6bcf1de0fc0
+https://github.com/kiss-kedaya/chanshui     38d76e9e3034daadc5bfce7d0fad6c7bb63d7492
+https://github.com/openai/tiktoken          tiktoken_ext/openai_public.py (encoding digests)
+
+MIT License
+
+Copyright (c) 2026 is-gpt-nerfed contributors
+Copyright (c) 2026 xqy2006
+Copyright (c) 2026 Chanshui contributors
+Copyright (c) 2022 OpenAI, Shantanu Jain
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

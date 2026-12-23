@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copyfile("docs/QuotaPort.icns", res / "QuotaPort.icns")
     shutil.copyfile("PUREGO-LICENSE", res / "PUREGO-LICENSE")
     shutil.copyfile("COMPRESS-LICENSE", res / "COMPRESS-LICENSE")
+    shutil.copyfile("MODEL-MONITOR-NOTICES", res / "MODEL-MONITOR-NOTICES")
     info = dict(CFBundleName=NAME, CFBundleDisplayName=NAME, CFBundleExecutable=NAME,
                 CFBundleIdentifier="com.gitlab.yangtao2.quotalens",
                 CFBundleInfoDictionaryVersion="6.0", CFBundlePackageType="APPL",
