@@ -140,12 +140,12 @@ func controlSetup(t *testing.T) *controlFixture {
 		}
 	}
 	f.boot()
-	f.handle(context.Background(), Request{Action: "connect", Platform: "sub", Root: f.root, Name: "Demo", Key: "test-key", Remember: true})
+	f.handle(context.Background(), Request{Action: "connect", PlainHTTP: true, Platform: "sub", Root: f.root, Name: "Demo", Key: "test-key", Remember: true})
 	if len(f.last.Rows) != 1 || f.last.Rows[0].CanManage || f.last.Rows[0].CanRoute || f.last.Rows[0].OperationMark != "" {
 		t.Fatal("new site must be read-only", f.last.Event, f.last.Message)
 	}
 	f.site = f.last.Rows[0].Site
-	f.handle(context.Background(), Request{Action: "connect", Site: f.site, Platform: "sub", Root: f.root, Name: "Demo", Manage: true, ManageRoute: true, Remember: true})
+	f.handle(context.Background(), Request{Action: "connect", PlainHTTP: true, Site: f.site, Platform: "sub", Root: f.root, Name: "Demo", Manage: true, ManageRoute: true, Remember: true})
 	if len(f.last.Rows) != 1 || !f.last.Rows[0].CanManage || !f.last.Rows[0].CanRoute || f.last.Rows[0].OperationMark == "" {
 		t.Fatal("authorization failed")
 	}
@@ -325,7 +325,7 @@ func TestSubStatusSingleConsentLiteList(t *testing.T) {
 	f := controlSetup(t)
 	ctx := context.Background()
 	f.mode.Store("lite")
-	f.handle(ctx, Request{Action: "connect", Site: f.site, Platform: "sub", Root: f.root, Name: "Demo", Remember: true})
+	f.handle(ctx, Request{Action: "connect", PlainHTTP: true, Site: f.site, Platform: "sub", Root: f.root, Name: "Demo", Remember: true})
 	for i, off := range []bool{true, false} {
 		r := f.last.Rows[0]
 		if r.CanManage || r.CanRoute || r.StatusOnce == "" || r.OperationMark != "" {

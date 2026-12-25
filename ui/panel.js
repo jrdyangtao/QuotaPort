@@ -183,6 +183,9 @@ window.receive=s=>{
     if(!s.demo)quotaList.restore(s.options.collapsed);
     weekOutlook=s.outlook||{};
     expiringCards=s.expiring||{};
+    const issues=(s.usage?.ModelIssues||0)+(s.probeIssues||0);
+    $('panelModels').textContent=issues?'模型异常 '+issues:'模型检测';
+    $('panelModels').classList.toggle('attention',!!issues);
     tokenTab=!!s.options.tokenTab;state=s;render();
 };
 for(const [id,key] of [['cardStrip','cards'],['weekStrip','week'],['issues','issues']]){
@@ -213,6 +216,7 @@ $('list').onclick=e=>{
     const item=document.querySelector('[data-id="'+id+'"]').parentElement;
     if(expanded) item.scrollIntoView({block:item.offsetHeight>$('list').clientHeight?'start':'nearest'});
 };
+$('panelModels').onclick=()=>ask('modelMain');
 $('dashboard').onclick=()=>ask(tokenTab?'usageMain':'main');
 $('refreshBtn').onclick=()=>ask(tokenTab?'usageRefresh':state.connected&&!station(scope)?.missing?'refresh':'settings');
 $('settings').onclick=()=>ask('settings');

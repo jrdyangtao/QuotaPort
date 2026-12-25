@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -86,6 +85,7 @@ type Cards struct {
 	Cached bool    `json:"cached"`
 }
 type Row struct {
+	ProbeMark                            string `json:"probeMark,omitempty"`
 	Limited                              bool   `json:"limited,omitempty"`
 	BaseStatus                           string `json:"baseStatus,omitempty"`
 	Schedulable                          *bool  `json:"schedulable,omitempty"`
@@ -236,38 +236,16 @@ func readRow(a, q Fields, issue string, now int64) Row {
 }
 
 type API struct {
-	routes    cpaRoutes
-	limited   atomic.Bool
-	latencyMS int64 // First account list page, including TLS setup and decoding.
-	root, key string
-	http      *http.Client
+	routes     cpaRoutes
+	strictList bool // reject ambiguous credential lists before a paid probe
+	limited    atomic.Bool
+	latencyMS  int64 // First account list page, including TLS setup and decoding.
+	root, key  string
+	http       *http.Client
 }
 
-func cleanRoot(raw string) (string, error) { return validatedRoot(raw, true) }
-func validatedRoot(raw string, sub bool) (string, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery || u.Opaque != "" || strings.Contains(u.Path, "\\") {
-		return "", errors.New("请填写完整的站点地址，不包含登录信息、查询参数或锚点")
-	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1")) {
-		return "", errors.New("远程站点必须使用 HTTPS，仅本机允许 HTTP")
-	}
-	u.Path = strings.TrimRight(u.Path, "/")
-	if sub {
-		for _, suffix := range []string{"/api/v1/admin", "/api/v1", "/admin/accounts", "/admin", "/v1", "/login"} {
-			if strings.HasSuffix(u.Path, suffix) {
-				u.Path = strings.TrimSuffix(u.Path, suffix)
-				break
-			}
-		}
-	} else {
-		u.Path = strings.TrimSuffix(u.Path, "/v1")
-	}
-	u.RawPath = ""
-	return u.String(), nil
-}
 func newAPI(root, key string) *API {
-	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, IdleConnTimeout: 40 * time.Second, MaxIdleConnsPerHost: 4, ForceAttemptHTTP2: true}
+	tr := &http.Transport{DialContext: gatewayDial, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, IdleConnTimeout: 40 * time.Second, MaxIdleConnsPerHost: 4, ForceAttemptHTTP2: true}
 	return &API{root: root, key: key, http: &http.Client{Transport: tr, Timeout: 35 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 func (api *API) get(ctx context.Context, path string) (Fields, error) {
@@ -288,7 +266,7 @@ func (api *API) subRequest(ctx context.Context, method, path string, body io.Rea
 	}
 	req.Header.Set("X-API-Key", api.key)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "QuotaPort/1.1.0")
+	req.Header.Set("User-Agent", clientUserAgent())
 	resp, e := api.http.Do(req)
 	if e != nil {
 		if ctx.Err() != nil {
@@ -303,7 +281,7 @@ func (api *API) subRequest(ctx context.Context, method, path string, body io.Rea
 	if resp.StatusCode != 200 {
 		switch resp.StatusCode {
 		case 401:
-			return nil, errors.New("401 · 密钥无效或已过期")
+			return nil, errors.New("401 · 管理认证未通过，请核对站点前缀、X-API-Key 与管理权限")
 		case 403:
 			if method != http.MethodGet {
 				return nil, errors.New("403 · 请检查 accounts.status 权限和账号范围")

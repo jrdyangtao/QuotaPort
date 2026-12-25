@@ -27,26 +27,6 @@ func platform(s string) string {
 	}
 	return s
 }
-func cleanSiteRoot(raw, kind string) (string, error) {
-	if kind != cpaPlatform {
-		return cleanRoot(raw)
-	}
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return "", errors.New("请填写完整的 CPA 站点地址")
-	}
-	u.Path = strings.TrimRight(u.Path, "/")
-	for _, suffix := range []string{"/management.html", "/v8/management", "/v0/management"} {
-		if strings.HasSuffix(u.Path, suffix) {
-			u.Path = strings.TrimSuffix(u.Path, suffix)
-			u.Fragment = ""
-			u.RawFragment = ""
-			break
-		}
-	}
-	u.RawPath = ""
-	return validatedRoot(u.String(), false)
-}
 
 type cpaRoutes struct{ version, list, call string }
 
@@ -89,7 +69,7 @@ func (api *API) cpaRequest(ctx context.Context, method, endpoint string, payload
 	req.GetBody = nil
 	req.Header.Set("Authorization", "Bearer "+api.key)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "QuotaPort/1.1.0")
+	req.Header.Set("User-Agent", clientUserAgent())
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -104,6 +84,9 @@ func (api *API) cpaRequest(ctx context.Context, method, endpoint string, payload
 		return nil, errors.New("CPA 连接失败，请检查地址、网络和超时设置")
 	}
 	defer res.Body.Close()
+	if endpoint == verifyCPAPath && res.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("CPA v8 定向自检 HTTP %d · 请检查版本、测试权限和上游授权，不会改用其他接口", res.StatusCode)
+	}
 	switch res.StatusCode {
 	case 404, 405:
 		return nil, errRoute
@@ -124,7 +107,19 @@ func (api *API) cpaRequest(ctx context.Context, method, endpoint string, payload
 	if method == http.MethodPatch && res.StatusCode == http.StatusNoContent {
 		return Fields{}, nil
 	}
-	dec := json.NewDecoder(io.LimitReader(res.Body, 16<<20))
+	var reader io.Reader = io.LimitReader(res.Body, 16<<20)
+	if api.strictList && method == http.MethodGet && endpoint == api.routes.list {
+		// A truncated list or duplicate JSON key could hide a conflicting index.
+		raw, e := readLimitedProbeBody(res, 16<<20)
+		if e != nil {
+			return nil, e
+		}
+		if !uniqueJSON(raw) {
+			return nil, errAccountChanged
+		}
+		reader = bytes.NewReader(raw)
+	}
+	dec := json.NewDecoder(reader)
 	dec.UseNumber()
 	var out Fields
 	if dec.Decode(&out) != nil || out == nil {
@@ -159,6 +154,9 @@ func (api *API) cpaFiles(ctx context.Context) ([]Fields, error) {
 		for _, ent := range entries {
 			m, _ := ent.(map[string]any)
 			a := Fields(m)
+			if api.strictList && (a == nil || a.str("authIndex") != "" && a.str("authIndex") != a.str("auth_index")) {
+				return nil, errAccountChanged
+			}
 			names[strings.ToLower(a.str("name"))]++
 			indices[first(a.str("auth_index"), a.str("authIndex"))]++
 			provider := strings.ToLower(first(a.str("provider"), a.str("type")))
@@ -390,7 +388,7 @@ func (api *API) testCPA(ctx context.Context) (string, error) {
 }
 
 func codexHeaders(ref cpaRef) (Fields, error) {
-	headers := Fields{"Authorization": "Bearer $TOKEN$", "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "QuotaPort/1.1.0 (macOS arm64)"}
+	headers := Fields{"Authorization": "Bearer $TOKEN$", "Accept": "application/json", "Content-Type": "application/json", "User-Agent": clientUserAgent() + " (macOS arm64)"}
 	if ref.workspace != "" {
 		if strings.ContainsAny(ref.workspace, "\r\n$") {
 			return nil, errors.New("工作区信息无效")

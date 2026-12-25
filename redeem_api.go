@@ -158,7 +158,7 @@ func (api *API) spendCard(ctx context.Context, r Row, choice int, cpa bool) card
 	}
 	req.GetBody = nil
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "QuotaPort/1.1.0")
+	req.Header.Set("User-Agent", clientUserAgent())
 	if cpa {
 		req.Header.Set("Authorization", "Bearer "+api.key)
 		req.Header.Set("Content-Type", "application/json")

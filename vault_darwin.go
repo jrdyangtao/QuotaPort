@@ -8,8 +8,8 @@ import (
 )
 
 // Only the explicit per-site import command can call this function. The old
-// item stays untouched. Loading the app and restoring local keys do not link
-// or call any Keychain item operations.
+// item stays untouched. Launching the app and restoring local management keys
+// do not read any Keychain items. Sub2API user logins never access Keychain.
 func readLegacyKey(site string) (string, error) {
 	const service = "QuotaLens"
 	var find func(uintptr, uint32, string, uint32, string, *uint32, *unsafe.Pointer, *uintptr) int32

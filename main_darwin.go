@@ -67,7 +67,7 @@ func startLog(home string) {
 			log.SetOutput(io.MultiWriter(os.Stderr, f))
 		}
 	}
-	log.Println("QuotaPort 1.1.0 arm64 | process started")
+	log.Println("QuotaPort", clientVersion(), "arm64 | process started")
 }
 
 func installStatusItem(target objc.ID) objc.ID {
@@ -94,6 +94,10 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	if len(os.Args) == 2 && os.Args[1] == "--window-recovery-guard" {
+		windowGuard(supportDirectory(home))
+		return
+	}
 	startLog(home)
 	framework("Cocoa")
 	pool := class("NSAutoreleasePool").Send(sel("new"))
@@ -102,8 +106,18 @@ func main() {
 	optionsPath := filepath.Join(supportDirectory(home), "menu.json")
 	bar := menuBar{trayState: trayState{Options: readOptions(optionsPath)}}
 	appDir := filepath.Dir(optionsPath)
+	probes := openHistoryBook(appDir)
+	probes.browser.logins = newLoginVault(appDir)
+	if recoveryStore(probes.path).pending() {
+		probes.handle("windowRecover", probeInput{})
+	}
+	bar.ProbeIssues = probes.issues(time.Now())
+	modelWatermark := time.Now().UnixMilli()
 	book := loadBook(appDir)
 	var updates updateManager
+	// A normal quit must not discard a result queued for the AppKit thread
+	// or cut off revocation. Explicit cancellation remains available.
+	updates.probeBusy = func() bool { return probes.cancel != nil }
 	var credits cardAlerts
 	activityAlerts := sessionAlerts{started: time.Now().Unix()}
 	if _, e := os.Stat(filepath.Join(appDir, "settings.json")); os.IsNotExist(e) {
@@ -141,7 +155,9 @@ func main() {
 	}
 	openUsage := func() {
 		if pendingPeriod != "" && bootStarted && firstReady {
-			if pendingSession != "" {
+			if pendingPeriod == "models" {
+				runJS(web, "window.showModels?.()")
+			} else if pendingSession != "" {
 				id, _ := json.Marshal(pendingSession)
 				runJS(web, "window.showLiveSession?.("+string(id)+")")
 				pendingSession = ""
@@ -202,6 +218,7 @@ func main() {
 	}
 	pulse := func(_ objc.ID, _ objc.SEL, _ objc.ID) {
 		checkAlerts(false, false)
+		bar.ProbeIssues = probes.issues(time.Now())
 		if bar.due(time.Now().Unix()) {
 			start(Request{Action: "refresh"})
 		}
@@ -315,6 +332,11 @@ func main() {
 			case "main":
 				show()
 				runJS(web, "window.showQuota?.()")
+			case "modelMain":
+				show()
+				pendingSession = ""
+				pendingPeriod = "models"
+				openUsage()
 			case "usageMain":
 				pendingSession = ""
 				if r.Session != "" && bar.Sessions != nil {
@@ -353,11 +375,76 @@ func main() {
 			return
 		}
 		switch r.Action {
+		case "artRead", "artExport", "artRemove":
+			if source != web || !r.Probe.Confirm {
+				return
+			}
+			message, data := probes.artAction(r.Action, r.Probe.ReportRef, filepath.Join(home, "Downloads"))
+			args, _ := json.Marshal([]any{r.Probe.ReportRef, message, data})
+			runJS(web, "window.artResponse?.(..."+string(args)+")")
+			if r.Action == "artRemove" {
+				runJS(web, probes.script())
+			}
+			return
+		case "auditRead", "auditOpen", "auditJSON", "auditMD":
+			ref := r.Probe.ReportRef
+			if !r.Probe.Confirm || !reportPattern.MatchString(ref) {
+				return
+			}
+			x, e := probes.report(ref)
+			message := errReport.Error()
+			var data json.RawMessage
+			if e == nil {
+				switch r.Action {
+				case "auditRead":
+					data = x.Data
+					message = "本地脱敏报告 · 不联网"
+				case "auditOpen":
+					message = "原报告已过期或链接不可信，未打开"
+					if link := x.trustedLink(time.Now()); link != "" {
+						if objc.Send[bool](class("NSWorkspace").Send(sel("sharedWorkspace")), sel("openURL:"), class("NSURL").Send(sel("URLWithString:"), ns(link))) {
+							message = "已交给系统浏览器"
+						} else {
+							message = "浏览器未能打开报告"
+						}
+					}
+				default:
+					message = "导出失败，请检查下载文件夹权限"
+					if home, err := os.UserHomeDir(); err == nil {
+						if name, err := x.exportFile(filepath.Join(home, "Downloads"), r.Action == "auditMD"); err == nil {
+							message = "已导出至下载文件夹 · " + name
+						}
+					}
+				}
+			}
+			args, _ := json.Marshal([]any{ref, message, data})
+			runJS(web, "window.auditResponse?.(..."+string(args)+")")
+			return
+		case "auditDocs", "auditSource":
+			link := "https://chanshui.dev/docs"
+			if r.Action == "auditSource" {
+				link = "https://github.com/kiss-kedaya/chanshui"
+			}
+			class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("openURL:"), class("NSURL").Send(sel("URLWithString:"), ns(link)))
+			return
+		case "auditCopy":
+			board := class("NSPasteboard").Send(sel("generalPasteboard"))
+			board.Send(sel("clearContents"))
+			ok := objc.Send[bool](board, sel("setString:forType:"), ns(windowPrompt()), ns("public.utf8-plain-text"))
+			runJS(web, fmt.Sprintf("window.auditCopied?.(%t)", ok))
+			return
+		case "nativeReview", "nativeForget", "auditVerify", "auditResume", "windowCheckAdmin", "windowCheckUser", "windowBrowse", "windowLogin", "windowSavedLogin", "windowEraseLogin", "windowOTP", "windowDismiss", "windowForget", "windowStart", "windowPreview", "windowPing", "windowRecover", "probeCancel", "probeClear":
+			probes.handle(r.Action, r.Probe)
+			runJS(web, probes.script())
+			bar.ProbeIssues = probes.issues(time.Now())
+			bar.publish(true)
+			return
 		case "usageSave", "usageClear", "usageRefresh", "usageRebuild", "usageExport":
 			requestUsage(usageCommand{Action: r.Action, Config: r.Usage, Filter: r.Filter})
 			return
 		case "boot":
 			bootStarted = true
+			runJS(web, probes.script())
 			checkAlerts(false, true)
 			if latestUsage != "" {
 				runJS(web, latestUsage)
@@ -578,8 +665,25 @@ func main() {
 		{Cmd: sel("checkQuotas:"), Fn: pulse},
 		{Cmd: sel("readUsage:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) {
 			updates.tick()
+			probes.expireNative(time.Now().Unix())
+			if bootStarted {
+				if js := probes.pulseScript(); js != "" {
+					runJS(web, js)
+				}
+			}
 			for {
 				select {
+				case e := <-probes.events:
+					if probes.receive(e) && bar.Usage != nil && bar.Usage.ModelNotify {
+						sendAlert("modelProbe", "模型检测需复核", "请在「模型检测」查看渠道及证据详情。")
+					}
+					if e.step == 0 {
+						bar.ProbeIssues = probes.issues(time.Now())
+						bar.publish(true)
+					}
+					if bootStarted {
+						runJS(web, probes.script())
+					}
 				case result := <-usageReplies:
 					if result.sessions != nil {
 						bar.Sessions = result.sessions
@@ -596,6 +700,14 @@ func main() {
 						bar.publish(true)
 					}
 					if result.panel != nil {
+						p := result.panel
+						if p.ModelNotify && bar.Usage != nil && !bar.Usage.ModelNotify {
+							authorizeAlerts()
+						}
+						if p.ModelNotify && p.ModelLatest > modelWatermark {
+							sendAlert("modelChange", "会话参数发生变化", "发现没有匹配设置记录的变化。打开「模型检测」查看。")
+						}
+						modelWatermark = max(modelWatermark, p.ModelLatest)
 						bar.Usage = result.panel
 						latestUsage = result.script
 						bar.publish(true)
@@ -631,6 +743,10 @@ func main() {
 	ctrl := Controller{Path: filepath.Join(appDir, "settings.json"), Vault: newLocalVault(appDir), LegacyRead: readLegacyKey}
 	// WebKit is main-thread only. performSelector retains its argument until delivery.
 	ctrl.Notify = func(event Fields) {
+		if _, ok := event["prefs"]; ok {
+			d := ctrl.probeDirectory()
+			probes.directory.Store(&d)
+		}
 		if event.str("event") == "ready" {
 			log.Println("preferences loaded | sending initial view")
 		}

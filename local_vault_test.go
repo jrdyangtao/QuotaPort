@@ -142,7 +142,7 @@ func TestLocalVaultLifecycle(t *testing.T) {
 	send(Request{Action: "refresh"}, "snapshot")
 	send(Request{Action: "toggle", Site: "a", Disabled: true}, "snapshot")
 	send(Request{Action: "toggle", Site: "a"}, "snapshot")
-	req := Request{Action: "connect", Site: "a", Root: srv.URL, Name: "A", Remember: true}
+	req := Request{Action: "connect", PlainHTTP: true, Site: "a", Root: srv.URL, Name: "A", Remember: true}
 	send(req, "failure")
 	req.Key = secret
 	send(req, "snapshot")

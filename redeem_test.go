@@ -196,7 +196,7 @@ func setupReset(t *testing.T, version string) *resetFixture {
 		kind = "sub"
 	}
 	f.Controller = &Controller{Path: filepath.Join(t.TempDir(), "settings.json"), live: map[string]*connection{}, Notify: func(e Fields) { f.last = e }}
-	f.handle(context.Background(), Request{Action: "connect", Root: server.URL + "/proxy", Platform: kind, Name: "Site", Key: "secret-key", AllowCards: true})
+	f.handle(context.Background(), Request{Action: "connect", PlainHTTP: true, Root: server.URL + "/proxy", Platform: kind, Name: "Site", Key: "secret-key", AllowCards: true})
 	if f.last.str("event") != "snapshot" || len(f.last["rows"].([]Row)) != 1 {
 		t.Fatal("connection", f.last.str("message"))
 	}

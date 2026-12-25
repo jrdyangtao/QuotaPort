@@ -127,7 +127,7 @@ func TestCPAIntegration(t *testing.T) {
 				}
 			}
 			send(Request{Action: "boot"}, "ready")
-			req := Request{Action: "test", Root: root + "/management.html#/quota", Platform: "cpa", Key: key, Name: "CPA", Remember: true}
+			req := Request{Action: "test", PlainHTTP: true, Root: root + "/management.html#/quota", Platform: "cpa", Key: key, Name: "CPA", Remember: true}
 			send(req, "tested")
 			if len(v) != 0 || !strings.Contains(last.Message, rt.version) {
 				t.Fatal("test did not negotiate", last.Message)

@@ -15,6 +15,10 @@ import (
 	"github.com/jrdyangtao/QuotaPort/release"
 )
 
+func clientVersion() string { return release.Current.Version }
+
+func clientUserAgent() string { return "QuotaPort/" + clientVersion() }
+
 type updateOptions struct {
 	Startup  bool `json:"startup"`
 	Hours    int  `json:"hours"`
@@ -105,7 +109,7 @@ func fetchUpdate(ctx context.Context, url string, max int64) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	req.Header.Set("User-Agent", "QuotaPort/"+release.Current.Version)
+	req.Header.Set("User-Agent", clientUserAgent())
 	resp, e := updateClient.Do(req)
 	if e != nil {
 		return nil, e

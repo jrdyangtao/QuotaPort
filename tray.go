@@ -111,6 +111,7 @@ type incoming struct {
 	Done, Total      int
 }
 type MenuRequest struct {
+	Probe         probeInput     `json:"probe"`
 	UpdateOptions *updateOptions `json:"updateOptions"`
 	Link          string         `json:"link"`
 	SiteIDs       []string       `json:"siteIDs"`
@@ -130,6 +131,7 @@ type MenuRequest struct {
 
 // Only the redacted rows cross into the popover. AppKit owns this state.
 type trayState struct {
+	ProbeIssues    int                `json:"probeIssues,omitempty"`
 	Update         string             `json:"update,omitempty"`
 	FoldSaveFailed bool               `json:"foldSaveFailed,omitempty"`
 	Expiring       map[string][]int64 `json:"expiring,omitempty"`
@@ -179,7 +181,7 @@ func (s *trayState) accept(e incoming, now int64) {
 		}
 	case "tested":
 	case "forgotten":
-		*s = trayState{Update: s.Update, Options: s.Options, Usage: s.Usage, Sessions: s.Sessions}
+		*s = trayState{ProbeIssues: s.ProbeIssues, Update: s.Update, Options: s.Options, Usage: s.Usage, Sessions: s.Sessions}
 	case "failure":
 		s.Message = e.Message
 	case "progress":

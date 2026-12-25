@@ -1,0 +1,79 @@
+#modelPage{display:grid;gap:15px;font-size:13px;line-height:1.55}
+#usageToolbar[hidden],#usageBody[hidden],#modelPage[hidden],#modelPage [hidden]{display:none!important}
+#modelPage :is(h2,p){margin:0}
+#modelPage p{color:var(--muted);margin:8px 0}
+#modelPage details{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#modelPage #modelMonitor{padding:0;border:0}
+#modelMonitor>summary{font-size:15px}
+#modelPage summary{cursor:pointer;line-height:1.75}
+#modelPage summary span{float:right;color:var(--muted);margin-left:12px}
+#modelPage .evidence{padding:7px 12px;margin-top:6px;background:var(--wash);border-radius:8px}
+#modelPage .attention{color:var(--warn)}
+.probeFields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.probeFields :is(input:not([type=checkbox]),select){display:block;width:100%;margin-top:4px;padding:7px 10px;min-width:0}
+#modelPage .probeTrend{display:flex;align-items:end;gap:3px;min-height:35px;margin:8px 0}
+.probeTrend i{display:block;flex:1;max-width:22px;background:var(--teal);border-radius:3px 3px 0 0}
+#modelPage .probeTrend .gap{background:var(--muted)}
+@media(max-width:975px){#sidebar #pages button{padding-inline:5px;font-size:11.5px}#sidebar #pages{margin:0;gap:1px}}
+.probeTarget{padding:7px;border-bottom:1px solid var(--line)}
+.probeTarget .probeFields{margin:6px 0}
+#probeHistory summary{overflow-wrap:anywhere}
+#probeHistory summary span{float:none;display:block;margin:0}
+.probeFields>*{min-width:0}
+
+#winForm{background:var(--wash);border-radius:10px;padding:14px;margin:12px 0}
+#winForm>label,#winAccounts label{display:block;margin:8px 0;overflow-wrap:anywhere}
+#winForm .probeFields,#winFilters,#winAccounts,#winCustom,#winCompare .probeFields{margin-top:12px}
+#winCustom,#winFilters{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:8px}
+#winAccounts{max-height:240px;overflow:auto}#winStatus,#winRoot,#winOutstanding{overflow-wrap:anywhere}
+#winDiff{white-space:pre-line}#winSnapshot,#winStatus{color:var(--muted)}
+#winRun:not(:disabled),#winOpen,#winRead:not(:disabled){color:var(--teal)}
+#windowCard .uHead{flex-wrap:wrap;gap:6px}#winStatus{flex:1;min-width:160px}#winRecover{color:var(--warn)}
+#windowCard .winLine{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:10px 0}
+.winLine>span{flex:1;min-width:150px;overflow-wrap:anywhere;color:var(--muted)}
+#winAuth{padding:1px 10px;border-left:3px solid var(--teal);background:var(--wash)}
+#winConfirm{width:min(545px,92vw);font-size:13px;line-height:1.65}
+#winScope{white-space:pre-line;max-height:24vh;overflow:auto}
+#winConfirm label{display:block;margin:14px 0;overflow-wrap:anywhere}
+#winRun:not(:disabled),#winSubmit:not(:disabled){color:white;background:var(--teal);font-weight:600}
+#winRememberBox{display:block;margin:10px 0}
+#winLoginNote,#winDestination{overflow-wrap:anywhere}
+#winFix,#winPingFix,#winUseSaved,#winSignIn:not(:disabled){color:var(--teal)}
+#winCPAKey input{width:100%;margin-top:4px;padding:8px}
+@media(max-width:660px){#winForm .probeFields{grid-template-columns:minmax(0,1fr)}}
+#modelPage .auditEntry{padding:12px 15px;line-height:1.7;overflow-wrap:anywhere}
+.auditFp{border-left:3px solid var(--teal);padding-left:12px;margin-bottom:12px}
+.auditFp>b{font-size:14px;color:var(--teal)}
+.auditActions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.auditActions button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:28px}
+.auditEntry pre{max-height:360px;overflow:auto;user-select:text;white-space:pre-wrap;font:12px/1.6 ui-monospace,monospace}
+.auditFeedback{color:var(--teal)}
+.nativeEvidence,#nativeTimeline {overflow-wrap:anywhere}
+.nativePlan,.nativeEvidence {margin:10px 0;padding:10px 12px;background:var(--wash);border-left:3px solid var(--teal);line-height:1.7}
+.nativeBar {display:grid;grid-template-columns:minmax(100px,1fr) minmax(45px,2fr) minmax(70px,auto);gap:10px;align-items:center;margin:4px 0;font-variant-numeric:tabular-nums}
+.nativeBar progress{width:100%;accent-color:var(--teal);height:10px}
+.nativeBar b{text-align:right}
+#nativeTimeline details {margin:7px 0}
+#nativeTimeline summary{cursor:pointer;color:var(--teal)}
+#nativeTimeline .evidence{padding:8px 12px;border-left:2px solid var(--teal);line-height:1.6}
+@media(max-width:520px){.nativeBar{grid-template-columns:minmax(0,1fr) auto}.nativeBar progress{grid-row:2;grid-column:1/-1}}
+.stepList,#artGallery pre{overflow-wrap:anywhere;white-space:pre-wrap}
+#artPanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.artPane{min-width:0}.artPane select{width:100%}.artFrame{overflow:auto;max-height:500px;margin:10px 0;border-radius:10px;background:#f4f5f7}.artFrame img{width:100%;vertical-align:middle}.artPane.zoom img{width:220%}
+#artGallery pre{max-height:230px;overflow:auto;font-size:11px;user-select:text}.stepList{padding-left:22px}.stepList li{margin:5px 0}
+@media(max-width:620px){#artPanes{grid-template-columns:1fr}}
+#winStatus { min-width:0; overflow-wrap:anywhere; line-height:1.6; font-variant-numeric:tabular-nums }
+#winCancel { flex:none }
+.nativeCheck,.restoreAlert { padding:9px 12px; margin:8px 0; border-left:3px solid currentColor; line-height:1.65; overflow-wrap:anywhere }
+.nativeCheck button { margin:4px 6px 3px 0 }
+.nativeCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;margin:9px 0;align-items:start}
+.nativePart{border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-width:0;overflow-wrap:anywhere;line-height:1.65;font-variant-numeric:tabular-nums}
+.nativePart.muted{opacity:.7}.nativePart .nativeBar{grid-template-columns:minmax(0,1fr) 50px auto}
+.nativeTrace{margin:4px 0;padding-left:8px;border-left:2px solid var(--teal);font-size:12px;line-height:1.55}
+#winPelican{margin:0 5px 0 0}
+#winForm label:has(>#winPelican){display:flex;align-items:center;gap:4px}
+#winServiceNote{overflow-wrap:anywhere}
+#winAdvanced h3{font-size:13px;margin:14px 0 4px}
+#winAdvanced p{line-height:1.55}
+#winSubTimes{margin-top:12px;border-top:1px solid var(--line)}
+.auditDrawing{margin:10px 0;padding:8px 12px;border-left:3px solid var(--accent);background:rgba(90,135,180,.08);border-radius:4px;line-height:1.75}

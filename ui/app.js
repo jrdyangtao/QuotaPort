@@ -246,7 +246,7 @@ function manager(){
         return `<div class="siteCard" data-for="${esc(s.id)}">
             <div class="line">${siteBadge(s)}${kindTag(s)}<span class="status ${s.disabled?'muted':t?.error?'bad':''}">${status}</span><div class="grow"></div><button data-action="edit">编辑</button>
             <button data-action="toggle">${s.disabled?'启用':'停用'}</button></div>
-            <small>${esc(s.root)}${s.localKey&&!t?.missing?' · 密钥已保存到本机':''}${t?.version?' · '+esc(t.version):''}${s.manage?' · 允许远程启停':''}${s.manageRoute?' · 允许调度管理':''}${s.allowCards?' · 手动用卡':''}${s.mirror?' · 镜像自 '+esc(config(s.mirror)?.name):''}</small>
+            <small>${esc(s.root)}${/^http:/i.test(s.root)?' · HTTP 明文':''}${s.localKey&&!t?.missing?' · 密钥已保存到本机':''}${t?.version?' · '+esc(t.version):''}${s.manage?' · 允许远程启停':''}${s.manageRoute?' · 允许调度管理':''}${s.allowCards?' · 手动用卡':''}${s.mirror?' · 镜像自 '+esc(config(s.mirror)?.name):''}</small>
             <div class="line"><small>${esc(info)}</small><div class="grow"></div>
             ${legacySite(s)?'<button data-action="importKey">从钥匙串导入</button>':s.disabled||t?.missing?'':'<button data-action="sync">刷新</button>'}
             <button class="danger" data-action="forget">${confirmForget===s.id?'确认移除':'移除'}</button></div>
@@ -276,6 +276,7 @@ function platformFields(){
     $('mirrorBox').hidden=cpa||$('mirror').options.length<=1;
 }
 $('platform').onchange=()=>{
+    resetSiteHTTP();
     $('key').value='';$('manage').checked=false;$('manageRoute').checked=false;$('allowCards').checked=false;$('root').value='';$('formMsg').textContent='';
     platformFields();
 };
@@ -294,7 +295,7 @@ function editor(id=''){
     $('manage').checked=!!s?.manage;$('manageRoute').checked=!!s?.manageRoute;
     $('allowCards').checked=!!s?.allowCards;
     $('color').value=s?.color||Object.keys(colors)[(prefs.sites?.length||0)%6];
-    $('root').value=s?.root||'';
+    $('root').value=s?.root||'';resetSiteHTTP();
     $('key').value='';
     $('key').required=!s||legacySite(s)||!!station(id)?.missing;
     $('remember').checked=!s||!!s.remember;
@@ -332,9 +333,12 @@ $('siteList').onclick=e=>{
     if(action==='forget'&&confirmForget!==site){confirmForget=site;manager();return}
     if(action==='sync'){refresh(site);return}
     if(action==='importKey'&&legacySite(s)){
+        if(/^http:/i.test(s.root)&&!e.target.dataset.risk){
+            e.target.dataset.risk='yes';e.target.textContent='明文可能泄露管理密钥与账号信息，确认导入并同步？';return;
+        }
         $('manageMsg').className='';
         $('manageMsg').textContent='正在导入「'+s.name+'」的旧密钥…';
-        setBusy(action);post({action,site,root:s.root});return;
+        setBusy(action);post({action,site,root:s.root,...(e.target.dataset.risk?{plainHTTP:true}:{})});return;
     }
     const req={action,site,disabled:!s.disabled};
     setBusy(action);post(req);
@@ -431,6 +435,7 @@ window.receive = e => {
         case 'ready':
             prefs=e.prefs;enabledOnly=!!prefs.enabledOnly;routingOnly=!!prefs.routingOnly;hasKey=e.hasKey;sites=e.sites||[];notes=e.notes||{};warning=e.warning||'';
             render();
+            window.refreshProbeSites?.();
             nativeScheduler=!!e.native;
             if(!hasKey||sites.some(s=>s.missing))showSetup();
             if(hasKey&&!nativeScheduler)refresh('');
@@ -499,7 +504,7 @@ window.receive = e => {
             if(demo){scope='';resetFilters()}
             prefs=e.prefs;enabledOnly=!!prefs.enabledOnly;routingOnly=!!prefs.routingOnly;hasKey=!!e.hasKey;all=e.rows||[];snapshot=e.time;
             sites=e.sites||[];notes=e.notes||{};
-            demo=false;warning=e.warning||'';
+            demo=false;warning=e.warning||'';window.refreshProbeSites?.();
             if(e.event==='partial'){
                 if($('setup').open&&!$('manager').hidden)manager();
                 setBusy(busy);break;
@@ -552,7 +557,9 @@ function connect(action){
         $('formMsg').textContent='请在 macOS 应用中连接。';return;
     }
     const cpa=$('platform').value==='cpa';
-    const request={action,allowCards:$('allowCards').checked,platform:$('platform').value,manage:$('manage').checked,manageRoute:!cpa&&$('manageRoute').checked,site:editing,name:$('siteName').value.trim(),root:$('root').value.trim(),key:$('key').value,
+    const plainHTTP=/^http:/i.test($('root').value.trim());
+    if(plainHTTP&&!$('siteHTTP').checked){$('formMsg').className='bad';$('formMsg').textContent='请先确认此站点的 HTTP 明文风险。';return}
+    const request={action,plainHTTP,allowCards:$('allowCards').checked,platform:$('platform').value,manage:$('manage').checked,manageRoute:!cpa&&$('manageRoute').checked,site:editing,name:$('siteName').value.trim(),root:$('root').value.trim(),key:$('key').value,
        color:$('color').value,mirror:cpa?'':$('mirror').value,disabled:!$('enabled').checked,remember:$('remember').checked};
     clearTimeout(timer);
     $('formMsg').className='';
@@ -561,7 +568,11 @@ function connect(action){
 }
 $('connect').onsubmit=e=>{e.preventDefault();connect('connect')};
 $('test').onclick=()=>{if($('root').reportValidity())connect('test')};
+function resetSiteHTTP(){
+    $('siteHTTPRow').hidden=!/^http:/i.test($('root').value.trim());$('siteHTTP').checked=false;
+}
 $('root').oninput=()=>{
+    resetSiteHTTP();$('key').value='';
     const changed=editing&&config(editing).root!==$('root').value.trim();
     if(changed){$('manage').checked=false;$('manageRoute').checked=false;$('allowCards').checked=false}
     $('formMsg').className=changed?'bad':'';

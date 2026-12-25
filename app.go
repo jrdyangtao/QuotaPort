@@ -15,6 +15,7 @@ import (
 )
 
 type Request struct {
+	PlainHTTP     bool   `json:"plainHTTP,omitempty"`
 	AuthorizeOnce bool   `json:"authorizeOnce,omitempty"`
 	ManageRoute   bool   `json:"manageRoute"`
 	OperationMark string `json:"operationMark"`
@@ -113,7 +114,7 @@ func (c *Controller) boot() {
 	for i, s := range c.prefs.Sites {
 		c.prefs.Sites[i].Platform = platform(s.Platform)
 		x := &connection{}
-		if root, e := cleanSiteRoot(s.Root, s.Platform); e == nil && root == s.Root && s.Remember && s.LocalKey && !s.Disabled {
+		if root, e := cleanSiteRoot(s.Root, s.Platform); e == nil && root == s.Root && s.approved() && s.Remember && s.LocalKey && !s.Disabled {
 			x.key, _ = c.Vault.Read(root)
 		}
 		c.live[s.ID] = x
@@ -139,6 +140,13 @@ func (c *Controller) fail(msg string) { c.Notify(Fields{"event": "failure", "mes
 // One controller worker owns the settings and runtime map. Site readers only
 // receive their own URL/key pair and send immutable results to this worker.
 func (c *Controller) handle(ctx context.Context, r Request) {
+	if r.Action != "boot" {
+		if !maintenanceGate.TryRLock() {
+			c.fail("维护窗口运行中，站点操作已暂停")
+			return
+		}
+		defer maintenanceGate.RUnlock()
+	}
 	p := c.prefs
 	p.Sites = slices.Clone(p.Sites)
 	i := p.index(r.Site)
@@ -213,7 +221,7 @@ func (c *Controller) handle(ctx context.Context, r Request) {
 			x.delay = 0
 			x.problem = ""
 		} else {
-			if root, e := cleanSiteRoot(s.Root, s.Platform); x.key == "" && s.Remember && s.LocalKey && e == nil && root == s.Root {
+			if root, e := cleanSiteRoot(s.Root, s.Platform); x.key == "" && s.approved() && s.Remember && s.LocalKey && e == nil && root == s.Root {
 				x.key, _ = c.Vault.Read(s.Root)
 			}
 			if x.key != "" {
@@ -266,6 +274,11 @@ func (c *Controller) importKey(ctx context.Context, r Request, p Preferences, i 
 		c.fail("此站点没有待导入的旧密钥")
 		return
 	}
+	if httpScope(root, site.Platform) != "" && !r.PlainHTTP {
+		c.fail("请确认本站 HTTP 明文传输风险")
+		return
+	}
+	site.HTTPConsent = httpScope(root, site.Platform)
 	key, e := c.LegacyRead(root)
 	if e != nil || key == "" || strings.ContainsAny(key, "\r\n\t ") {
 		c.fail("未能导入旧密钥。可点「编辑」手动填写并保存。")
@@ -301,6 +314,10 @@ func (c *Controller) connect(ctx context.Context, r Request, p Preferences, i in
 	root, e := cleanSiteRoot(r.Root, r.Platform)
 	if e != nil {
 		c.fail(e.Error())
+		return
+	}
+	if httpScope(root, r.Platform) != "" && !r.PlainHTTP {
+		c.fail("请确认本站 HTTP 明文传输风险")
 		return
 	}
 	key := strings.TrimSpace(r.Key)
@@ -369,7 +386,7 @@ func (c *Controller) connect(ctx context.Context, r Request, p Preferences, i in
 		c.fail("请选择有效的镜像主站")
 		return
 	}
-	site := Site{AllowCards: r.AllowCards, Platform: r.Platform, Manage: r.Manage, ManageRoute: r.ManageRoute && r.Platform != cpaPlatform, ID: old.ID, Name: name, Root: root, Color: r.Color, Remember: r.Remember, LocalKey: r.Remember, Mirror: r.Mirror, Disabled: r.Disabled}
+	site := Site{HTTPConsent: httpScope(root, r.Platform), AllowCards: r.AllowCards, Platform: r.Platform, Manage: r.Manage, ManageRoute: r.ManageRoute && r.Platform != cpaPlatform, ID: old.ID, Name: name, Root: root, Color: r.Color, Remember: r.Remember, LocalKey: r.Remember, Mirror: r.Mirror, Disabled: r.Disabled}
 	if i < 0 {
 		site.ID = rand.Text()
 		p.Sites = append(p.Sites, site)

@@ -31,7 +31,7 @@
  <div class="wordmark">
  <img class="logo" src="data:image/png;base64,%%ICON%%" alt=""><b>QuotaPort</b></div>
  <span class="sectionLabel">概览</span>
- <nav id="pages" aria-label="主界面"><button data-page="quota" class="on"><svg aria-hidden="true"><use href="#gauge"/></svg>账号额度</button><button data-page="tokens"><svg aria-hidden="true"><use href="#pulse"/></svg>Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects"><svg aria-hidden="true"><use href="#folder"/></svg>项目统计</button><button data-page="history"><svg aria-hidden="true"><use href="#trend"/></svg>历史趋势</button></nav>
+ <nav id="pages" aria-label="主界面"><button data-page="quota" class="on"><svg aria-hidden="true"><use href="#gauge"/></svg>账号额度</button><button data-page="tokens"><svg aria-hidden="true"><use href="#pulse"/></svg>Token 用量<span id="mainLiveBadge" hidden></span></button><button data-page="projects"><svg aria-hidden="true"><use href="#folder"/></svg>项目统计</button><button data-page="history"><svg aria-hidden="true"><use href="#trend"/></svg>历史趋势</button><button data-page="models"><svg aria-hidden="true"><use href="#pulse"/></svg>模型检测</button></nav>
  <div id="siteNav">
   <div class="sectionLabel">站点</div>
   <div id="siteLinks"></div>
@@ -86,6 +86,117 @@
  <div id="usageNotice" role="status" hidden></div>
  <section id="liveSessions" hidden></section>
  <div id="usageBody"></div>
+ <section id="modelPage" hidden>
+  <div class="uHead"><h2>模型检测</h2></div>
+  <article class="uCard" id="windowCard">
+   <div class="uHead"><h2>逐账号检测 · 维护窗口</h2><button id="winOpen">选择站点与账号…</button></div>
+   <p>CPA 与 Sub2API 共用 · 无需专组。只在确认后短暂暂停同池其他可用账号，每个目标结束先恢复再继续。</p>
+   <div id="winPending" class="attention" hidden>有待恢复快照。请勿在其他客户端修改调度；如管理员已改动，请先人工核对。<span id="winOutstanding"></span><label>如原令牌已过期，可填原用户新 JWT（仅重试清理）<input type="password" id="winRenew" autocomplete="new-password" maxlength="4096"></label></div>
+   <div class="uHead"><span id="winStatus" role="status"></span><button id="winCancel" hidden>取消并恢复</button><button id="winRecover">紧急恢复 / 复核</button></div>
+   <section id="winForm" hidden>
+    <div class="probeFields">
+     <label>站点<select id="winSite"></select></label>
+     <label id="winGroupBox">普通 OpenAI 分组<select id="winGroup"></select></label>
+    </div>
+    <label id="winPlainBox" hidden><input type="checkbox" id="winPlain">本次信任此私网或回环 HTTP；明文账号信息、登录密码和凭据可能被截获。</label>
+    <div class="winLine"><button id="winRead">刷新分组和账号</button><span id="winSnapshot" role="status"></span><button id="winSettings">站点设置…</button></div>
+    <div id="winAuth" hidden>
+     <div class="winLine"><button id="winCheckAdmin">仅检查管理分组</button><button id="winCheckUser">仅检查用户会话</button><span id="winChecks" role="status"></span></div>
+     <div class="winLine"><span id="winAuthState"></span><button id="winSignIn">登录本站…</button><button id="winForget" hidden>仅清除会话</button></div>
+     <div class="winLine" id="winSaved" hidden><span id="winSavedLabel"></span><button id="winUseSaved">使用已记住的账号登录</button><button id="winErase">忘记账号和密码…</button></div>
+     <div class="winLine" id="winEraseBox" hidden><span>从本地加密库删除本站登录并清除会话？下次须重新输入密码。</span><button id="winEraseYes">确认忘记</button><button id="winEraseNo">取消</button></div>
+     <p id="winLoginNote" role="status" hidden></p>
+     <div id="winLoginBox" hidden>
+      <small>首次请重输，不访问旧钥匙串。密钥与密文同目录，能读取两者的人可还原密码；请保护本机账户与备份。</small><p id="winDestination"></p>
+      <div class="probeFields" id="winCredentials">
+       <label>本站用户邮箱<input type="email" id="winEmail" maxlength="320" autocomplete="off" spellcheck="false"></label>
+       <label>本站密码<input type="password" id="winPassword" maxlength="512" autocomplete="off"></label>
+      </div>
+      <label id="winRememberBox"><input type="checkbox" id="winRemember" autocomplete="off">记住账号和密码（本机独立加密库）</label>
+      <label id="winOTPBox" hidden>本站 6 位动态验证码 <input type="password" id="winOTP" maxlength="6" inputmode="numeric" autocomplete="off"></label>
+      <div class="winLine"><button id="winLogin">登录并核验分组</button><button id="winLoginCancel">取消</button><span id="winLoginWhy"></span></div>
+     </div>
+    </div>
+    <div class="probeFields">
+     <label>分组模型<select id="winCandidates"></select></label>
+     <label>精确模型 ID · 可自定义<input id="winModel" maxlength="96" autocomplete="off" spellcheck="false" placeholder="选择候选或直接输入"></label>
+     <label>检测服务<select id="winEngine"><option value="public">Chanshui 官网（默认）</option><option value="local">本地 Chanshui</option></select></label>
+     <label id="winModeBox">强度<select id="winMode"><option value="fast">快速</option><option value="standard">标准</option><option value="deep">深入</option><option value="custom">自定义板块</option><option value="solo">仅画鹈鹕 · v1 新任务</option></select></label>
+    </div>
+    <div class="probeFields">
+     <label>单次检测并发数（1–32）<input type="number" id="winConcurrency" min="1" max="32" step="1" value="1"></label>
+     <label><input id="winPelican" type="checkbox">画鹈鹕（可能增加费用）</label>
+    </div>
+    <p id="winServiceNote" role="status"></p>
+    <div id="winGuardBox" class="winLine" hidden><button id="winGuard">核验公网组件</button><span id="winGuardNote" role="status"></span></div>
+    <div id="winCustom" hidden></div>
+    <p id="winModelNote"></p>
+    <div id="winPingBox" class="winLine"><button id="winPing">测试连接</button><span id="winPingWhy"></span><button id="winPingFix" hidden>去设置</button></div>
+    <div id="winPool" hidden>
+     <div id="winFilters"><button data-win="all">全部可用</button><button data-win="none">清空</button><button data-win="new">新增</button><button data-win="untested">未测</button><button data-win="issue">异常 / 待复核</button></div>
+     <div id="winAccounts"></div><p>新增相对上次读取；未测与异常按模型及协议区分。每轮 1–20 个账号。</p>
+    </div>
+    <label id="winCPAKey" hidden>本站专用推理 Key · 仅本轮本机转发<input type="password" id="winSecret" maxlength="4096" autocomplete="new-password" placeholder="禁止填写管理密钥"></label>
+    <details id="winAdvanced"><summary>高级设置 · 协议、服务、限额与时限</summary>
+     <div class="probeFields">
+      <label>推理协议<select id="winProtocol"><option value="responses">Responses</option><option value="chat">Chat Completions</option></select></label>
+      <label id="winHostBox">本机服务地址<input id="winHost" value="http://127.0.0.1:61001" maxlength="255" autocomplete="off"></label>
+      <label id="winLimitBox">每账号转发上限（1–100）<input id="winLimit" type="number" min="1" max="100" value="40"></label>
+      <label id="winQuotaBox">临时 Key 授权上限 / 账号（美元）<input id="winQuota" type="number" min="0.01" max="10" step="0.01" value="5.00"></label>
+     </div><p id="winRoot"></p>
+     <h3>推理与等待时限</h3>
+     <div class="probeFields">
+      <label>上游每请求（秒，10–600）<input type="number" id="winRequest" min="10" max="600" value="360"></label>
+      <label>普通账号（分钟，1–30）<input type="number" id="winNormal" min="1" max="30" value="15"></label>
+      <label>含绘图账号（分钟，1–30）<input type="number" id="winDrawing" min="1" max="30" value="20"></label>
+      <label>每次读报告 / 作品（秒，5–90）<input type="number" id="winReadSec" min="5" max="90" value="60"></label>
+     </div>
+     <p>Web 和 v1 按请求传 timeout，并非整项任务时长。绘图可能等待识图；上游响应头、网关、输出与模型限制仍生效，延长等待不保证消除截断。CPA 每账号最多 8 分钟，本机仍限制单请求输出 32,768 Token。</p>
+     <label><input type="checkbox" id="winAutoRead">撤权恢复后自动续取同源原报告 / 本人作品（仅 GET，最多 6 轮、3 分钟）</label>
+     <div id="winSubTimes"><h3>仅 Sub2API</h3><div class="probeFields">
+      <label>临时 Key（分钟，2–20）<input type="number" id="winLease" min="2" max="20" value="10"></label>
+      <label>每轮核费（秒，10–600）<input type="number" id="winVerify" min="10" max="600" value="300"></label>
+      <label>核费并发（1–3）<input type="number" id="winWorkers" min="1" max="3" value="3"></label>
+     </div><p>默认 Key 10 分钟，超过 10 分钟必须另行确认。会话、批次、账号与 Key 以先到者为准，预留恢复时间，不自动续签。报告和账单可在恢复后只读续取，最长保留续取资格 24 小时，重启后仅手动。</p>
+     <label><input type="checkbox" id="winAutoVerify">核费暂缺或超时后自动断点复核 1 次（只查已有用量，不补账号分）</label></div>
+    </details>
+    <div class="winLine"><button id="winRun" disabled>开始检测 0 个账号</button><span id="winWhy" role="status"></span><button id="winFix">去处理</button></div>
+    <dialog id="winConfirm" aria-labelledby="winConfirmTitle">
+     <h2 id="winConfirmTitle">确认本轮维护窗口</h2>
+     <p id="winScope"></p><p id="winBudget" class="attention"></p>
+     <label><input type="checkbox" id="winTerms">我已排空请求、暂停外部流量及其他管理员写入，确认无隐藏回退、跨节点路由或代理跳转。授权真实付费推理、临时中断此池及关联分组，出现故障时允许独立恢复；恢复凭据加密暂存至清理结束。并发计费可能超限，取消不退费。</label>
+     <label id="winExtendBox" class="attention" hidden><input type="checkbox" id="winExtend">我明确同意本轮每个账号的临时 Key 超过 10 分钟，按上述时长一次签发，可能增加暴露和费用风险，不续签。</label>
+     <label id="winDrawingBox" class="attention" hidden><input type="checkbox" id="winDrawConsent">同意每个目标加入鹈鹕绘图，可能产生额外长输出与重试费用。仅预览本轮可安全重建的本人作品。</label>
+     <label id="winPublicBox" class="attention" hidden><input type="checkbox" id="winPublic">单独授权向 https://chanshui.dev 传输公网 HTTPS 网关地址、模型、临时 Key、合成题与响应。Web 报告、模型和作品可能进入公开历史与图集，第三方可保留 30 天；无法撤回已发内容或远程取消，公网直连无法本机限次。<span id="winGuardTerms" hidden>CPA 使用同源组件：每账号独立随机授权，服务端最长 8 分钟，仅限指定模型与协议；停流直到撤权和恢复确认，断网时可能需手动恢复。</span></label>
+     <div class="winLine"><button id="winBack">取消</button><button id="winSubmit" disabled>确认并开始</button><span id="winSubmitWhy"></span></div>
+    </dialog>
+   </section>
+   <details><summary>选择检测方式与部署说明</summary>
+    <p>官网使用第三方服务；选择本地须另行启动同机服务，无需导入数据。私网请在本机部署 Chanshui 并允许可信回环，服务与 QuotaPort 必须共享本机回环；本地失败绝不转公网。公网可达的 Sub2API 免部署，可单独授权官方服务。原版 CPA 缺少可核验的服务端限时授权。公网需独立 v8、同源 qp-cpa-guard/1 和维护隔离，选模型后点「核验公网组件」。本地或公网只给检测服务临时授权，不交出站点长期 Key。</p>
+    <p>请在站点设置开启 CPA 账号管理或 Sub2API 调度管理。仅支持能核验在途、凭据和追踪的独立 CPA 及可核对账号、分组、用量的 Sub2API。后者须登录有权绑定分组的本站用户（非管理 Key），能创建、查询、更新、删除绑定现有组的限额 Key。创建先限一天，立即缩短为确认的时长并回读后才使用（默认 10 分钟）。每账号检测以授权和高级设置中的较短时限为准，Chanshui 提交间隔至少 61 秒。取消关闭转发并撤销授权，不保证第三方工作线程停止。</p>
+    <button id="winDocs">官网与文档 ↗</button> <button id="winSource">开源仓库 ↗</button> <button id="winCopy">复制本机 AI 部署提示词</button><span id="winCopyResult"></span>
+   </details>
+  </article>
+  <article class="uCard">
+   <div class="uHead"><h2>检测用量与历史趋势</h2><button id="probeClear" hidden>清除检测历史…</button></div>
+   <details id="winCompare"><summary>跨平台对比 · 手动核对同一账号</summary>
+    <div class="probeFields"><select id="winLeft"></select><select id="winRight"></select></div>
+    <label><input type="checkbox" id="winPair">我已独立核对两条记录为同一身份（不凭昵称或排序自动匹配）</label><p id="winDiff"></p></details>
+   <details id="artGallery" hidden><summary>绘图作品 · 本机离线比较</summary>
+   <p>可并排选择不同时间或账号，不做自动归因或评分。仅显示净化后的图像，原始回答不落盘。</p>
+   <div id="artPanes"></div><p id="artStatus" role="status"></p></details>
+   <p id="probeTotals"></p><div id="nativeTimeline"></div><div id="probeHistory"></div>
+  </article>
+  <article class="uCard">
+   <details id="modelMonitor">
+    <summary><strong>会话参数监测</strong></summary>
+    <p>被动监测只读本机日志 · 不调用模型 · 账号未绑定，归属未知</p>
+    <label><input type="checkbox" id="modelUnexplained">只看原因未知的变化</label>
+    <p id="modelSummary"></p><div id="modelSessions"></div><button id="modelMore" hidden>显示更多</button>
+   </details>
+  </article>
+ </section>
+
 </section>
 <dialog id="usageDialog">
  <button class="close" id="closeUsage" aria-label="关闭"><svg><use href="#x"/></svg></button>
@@ -102,7 +213,7 @@
      <small>点「编辑」重新填写一次即可。也可以点「从钥匙串导入」，仅导入时 macOS 可能会要求输入密码。</small>
    </div>
    <div id="siteList"></div>
-   <small>停用只会暂停本机监测。移除站点会清除应用保存的密钥、续期备注和手动关联，旧钥匙串条目保持不变。</small>
+   <small>停用只会暂停本机监测。移除站点会清除应用保存的密钥、续期备注和手动关联，钥匙串条目保持不变。改址或移除前，请先在逐账号检测里忘记本站登录。</small>
    <p id="manageMsg" role="status"></p>
  </section>
  <form id="connect">
@@ -111,6 +222,7 @@
    <select id="color" aria-label="站点颜色"><option value="blue">蓝色</option><option value="teal">青绿</option><option value="purple">紫色</option><option value="amber">琥珀</option><option value="rose">玫红</option><option value="slate">灰色</option></select>
   </div>
   <label>站点地址<input type="url" autocomplete="off" id="root" required maxlength="1024" placeholder="https://sub2api.example.com:8443"></label>
+  <label id="siteHTTPRow" class="bad" hidden><input type="checkbox" id="siteHTTP">我信任此回环或私网 IP。本站的管理密钥、账号信息和后续同步将用 HTTP 明文传输，可能被截获或篡改。推荐 HTTPS。</label>
   <label><span id="keyLabel">管理员访问密钥</span><input type="password" autocomplete="off" id="key" maxlength="4096" placeholder="粘贴受限管理密钥"></label>
   <small id="keyHint">请授予 accounts.read、accounts.identity.read 和 openai.quota.read 权限，并限定为 OpenAI OAuth 账号。</small>
   <div class="line">

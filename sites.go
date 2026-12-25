@@ -6,6 +6,7 @@ import (
 )
 
 type Site struct {
+	HTTPConsent string            `json:"httpConsent,omitempty"`
 	ManageRoute bool              `json:"manageRoute,omitempty"`
 	AllowCards  bool              `json:"allowCards,omitempty"`
 	LocalKey    bool              `json:"localKey,omitempty"`
@@ -140,6 +141,7 @@ func (c *Controller) snapshot(event, reason, warning string) {
 			if status.Error == "" {
 				r.CanManage, r.CanRoute = allowedControls(s, r)
 				r.StatusOnce = oneTimeStatus(s, r)
+				r.ProbeMark = probeMark(s, r)
 				if r.CanManage || r.CanRoute {
 					r.OperationMark = operationMark(s, r)
 				}

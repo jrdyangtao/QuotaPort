@@ -93,7 +93,7 @@ func TestTwoSites(t *testing.T) {
 	if state.Connected || imports != 0 || len(v) != 0 {
 		t.Fatal("legacy credential read automatically")
 	}
-	send(Request{Action: "importKey", Site: "first", Root: a.URL}, "snapshot")
+	send(Request{Action: "importKey", PlainHTTP: true, Site: "first", Root: a.URL}, "snapshot")
 	if imports != 1 || v[a.URL] != "alpha-token" || !c.prefs.Sites[0].LocalKey {
 		t.Fatal("manual import failed")
 	}
@@ -101,7 +101,7 @@ func TestTwoSites(t *testing.T) {
 		t.Fatal("migration failed")
 	}
 	send(Request{Action: "refresh"}, "snapshot")
-	req := Request{Action: "test", Root: b.URL + "/v1", Key: "beta-token", Name: "US", Remember: true, Color: "teal"}
+	req := Request{Action: "test", PlainHTTP: true, Root: b.URL + "/v1", Key: "beta-token", Name: "US", Remember: true, Color: "teal"}
 	send(req, "tested")
 	if len(v) != 1 || len(c.prefs.Sites) != 1 {
 		t.Fatal("test saved a site")
@@ -163,7 +163,7 @@ func TestTwoSites(t *testing.T) {
 	if state.label(now) != "110%" || len(state.Sites) != 2 {
 		t.Fatal("site not restored")
 	}
-	send(Request{Action: "connect", Site: id, Name: "US", Root: a.URL + "/other"}, "failure")
+	send(Request{Action: "connect", PlainHTTP: true, Site: id, Name: "US", Root: a.URL + "/other"}, "failure")
 	if len(v) != 2 || c.prefs.Sites[1].Root != b.URL {
 		t.Fatal("unexpected credential change")
 	}

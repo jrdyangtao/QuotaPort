@@ -21,6 +21,7 @@ type updateResult struct {
 // All state and Objective-C messages stay on the AppKit thread. Workers
 // capture immutable request arguments and only send results back.
 type updateManager struct {
+	probeBusy func() bool
 	updateState
 	path, cache                   string
 	bar                           *menuBar
@@ -246,7 +247,7 @@ func (u *updateManager) handle(r MenuRequest, panel bool) bool {
 func (u *updateManager) methods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("applicationShouldTerminate:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) uint64 {
-			if u.writing {
+			if u.writing || u.probeBusy != nil && u.probeBusy() {
 				return 0
 			}
 			return 1

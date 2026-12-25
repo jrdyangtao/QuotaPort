@@ -142,8 +142,8 @@ func TestController(t *testing.T) {
 		}
 	}
 	send(Request{Action: "boot"}, "ready")
-	send(Request{Action: "connect", Name: "主站", Root: srv.URL, Key: "bad"}, "failure")
-	send(Request{Action: "connect", Name: "主站", Root: srv.URL, Key: "private-value", Minutes: 5, Remember: true}, "snapshot")
+	send(Request{Action: "connect", PlainHTTP: true, Name: "主站", Root: srv.URL, Key: "bad"}, "failure")
+	send(Request{Action: "connect", PlainHTTP: true, Name: "主站", Root: srv.URL, Key: "private-value", Minutes: 5, Remember: true}, "snapshot")
 	site := c.prefs.Sites[0].ID
 	send(Request{Action: "note", Site: site, Root: srv.URL, ID: 1, Date: 1950000000}, "snapshot")
 	b, _ := os.ReadFile(c.Path)
@@ -155,7 +155,7 @@ func TestController(t *testing.T) {
 	if !last.flag("hasKey") || c.prefs.Sites[0].Renewals["1"] != 1950000000 {
 		t.Fatal("restore")
 	}
-	send(Request{Action: "connect", Name: "主站", Root: srv.URL + "/other"}, "failure")
+	send(Request{Action: "connect", PlainHTTP: true, Name: "主站", Root: srv.URL + "/other"}, "failure")
 	if last.str("message") != "请填写此站点的管理员访问密钥" {
 		t.Fatal("key reused")
 	}

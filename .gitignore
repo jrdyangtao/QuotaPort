@@ -29,3 +29,5 @@ menu.json
 updates.json
 *.db*
 *.log
+ModelChecks/
+*.tiktoken

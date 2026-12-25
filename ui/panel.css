@@ -247,3 +247,4 @@ header,footer{flex:none}
 }
 
 #panelUpdate{width:auto;padding:0 7px;font-size:11px;color:var(--good);border:1px solid var(--line);height:25px;border-radius:7px;font-weight:600}
+#panelModels.attention{color:var(--warn,#cb7622);font-weight:650}

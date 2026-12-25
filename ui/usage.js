@@ -255,6 +255,7 @@ function render(){
     $('usageNotice').hidden=!$('usageNotice').textContent;
     $('usagePrefs').disabled=!data;
     $('scanUsage').disabled=!!data?.Config.Paused;
+    if(page==='models')return window.renderModels(data,id=>chatLabel(sessionChat(id)));
     if(!data){
         $('usageBody').innerHTML=`<div class="uBlank">${esc(pending||notice||'正在读取本机记录…')}</div>`;
         return;
@@ -270,8 +271,11 @@ function render(){
 }
 function navigate(to,reset=true){
     if(reset){chat='';project='';model='';tool='';session='';selectedDay='';limit=12;reportLimit=31}
+    if(page==='models'&&to!=='models')window.closeProbeForm();
     page=to;
-    $('pageTitle').textContent={quota:'账号额度',tokens:'Token 用量',projects:'项目统计',history:'历史趋势'}[page];
+    $('modelPage').hidden=to!=='models';
+    $('usageToolbar').hidden=$('usageBody').hidden=to==='models';
+    $('pageTitle').textContent={quota:'账号额度',tokens:'Token 用量',projects:'项目统计',history:'历史趋势',models:'模型检测'}[page];
     const q=to==='quota';
     document.body.classList.toggle('usingTokens',!q);
     $('usagePage').hidden=q;$('quotaPage').hidden=!q;
@@ -318,6 +322,7 @@ function openPage(k){
     navigate(k);
 }
 window.showUsage=k=>{if(['today','week','7','month','all'].includes(k))period=k;openPage('tokens')};
+window.showModels=()=>openPage('models');
 window.showQuota=()=>openPage('quota');
 window.showLiveSession=id=>{
     if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))return;
@@ -571,6 +576,9 @@ function settings(view='source',preserve=false){
      ${help('~/.codex/sessions　·　~/.codex/archived_sessions')}
      <label><input id="cClaude" type="checkbox" ${c.Claude?'checked':''}> Claude Code</label>
      ${help('~/.claude/projects')}</div>
+     <label>额外 Codex Home（每行一个）<textarea id="uHomes" rows="2" placeholder="~/Work/.codex">${esc((c.CodexHomes||[]).join('\n'))}</textarea></label>
+     ${help('自动读取每个 Home 的 sessions 和 archived_sessions；不读取密钥。')}
+     <label><input type="checkbox" id="modelNotify" ${c.ModelNotify?'checked':''}>模型检测异常通知（不含会话或渠道名）</label>
      <label>其他日志目录<textarea id="uPaths" rows="3" placeholder="每行一个完整目录，例如 ~/Work/.codex/sessions">${esc((c.Paths||[]).join('\n'))}</textarea></label>
      ${help('只选择存放会话日志的文件夹。用量、模型、时间与项目路径仅保存在本机，不保存对话正文。取消勾选或移除日志后，已导入的历史仍会保留。')}
      <div class="line"><button type="button" id="rebuild">${c.Paused?"恢复并重新扫描":"重新扫描全部日志"}</button><button class="danger" id="clearUsage" type="button">清除本机统计…</button></div>`;
@@ -637,8 +645,10 @@ function settings(view='source',preserve=false){
         }else if(view==='source'){
             c.DisableSessions=!$('followSessions').checked;c.SessionTitles=$('showTitles').checked;
             c.Codex=$('cCodex').checked;c.Claude=$('cClaude').checked;c.Paused=!$('uMonitor').checked;
+            c.ModelNotify=$('modelNotify').checked;
+            c.CodexHomes=[...new Set($('uHomes').value.split('\n').map(x=>x.trim()).filter(Boolean))];
             c.Paths=[...new Set($('uPaths').value.split('\n').map(x=>x.trim()).filter(Boolean))];
-            if(c.Paths.length>32||c.Paths.some(x=>!/^~?\/.+/.test(x)||x.includes('..')||x.length>2048)){
+            if(c.CodexHomes.length>32||c.Paths.length>32||[...c.CodexHomes,...c.Paths].some(x=>!/^~?\/.+/.test(x)||x.includes('..')||x.length>2048)){
                 $('uProblem').textContent='请填写不超过 32 个目录，使用绝对路径或 ~/ 开头的路径。';return false;
             }
         }else{
