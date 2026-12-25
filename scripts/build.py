@@ -36,7 +36,11 @@ def build_arm64(exe):
     env = dict(os.environ, CGO_ENABLED="0", GOOS="darwin", GOARCH="arm64")
     run("go", "build", "-buildvcs=false", "-trimpath", "-ldflags=-s -w",
         "-o", exe, ".", env=env)
-    if struct.unpack_from("<II", exe.read_bytes()) != (0xfeedfacf, 0x100000c):
+    binary = exe.read_bytes()
+    for asset in ("unified_bank.json", "fingerprint-core.mjs", "challenges.json"):
+        if not (ROOT / "third_party/modeltrace" / asset).read_bytes() in binary:
+            raise ValueError(f"Missing embedded ModelTrace asset: {asset}")
+    if struct.unpack_from("<II", binary) != (0xfeedfacf, 0x100000c):
         raise ValueError("Expected a single Apple Silicon Mach-O")
     exe.chmod(0o755)
 
@@ -54,6 +58,8 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copyfile("docs/QuotaPort.icns", res / "QuotaPort.icns")
     shutil.copyfile("PUREGO-LICENSE", res / "PUREGO-LICENSE")
     shutil.copyfile("COMPRESS-LICENSE", res / "COMPRESS-LICENSE")
+    shutil.copyfile("MODEL-MONITOR-NOTICES", res / "MODEL-MONITOR-NOTICES")
+    shutil.copyfile("third_party/modeltrace/LICENSE", res / "MODELTRACE-LICENSE")
     info = dict(CFBundleName=NAME, CFBundleDisplayName=NAME, CFBundleExecutable=NAME,
                 CFBundleIdentifier="com.gitlab.yangtao2.quotalens",
                 CFBundleInfoDictionaryVersion="6.0", CFBundlePackageType="APPL",
@@ -83,8 +89,11 @@ with tempfile.TemporaryDirectory() as tmp:
 </installer-gui-script>
 """)
     archive = base / "Sparkle.tar.xz"
-    run("curl", "--fail", "--location", "--retry", "3", "--proto", "=https", "-o", archive,
-        f"https://github.com/sparkle-project/Sparkle/releases/download/{SPARKLE}/Sparkle-{SPARKLE}.tar.xz")
+    if local_sdk := os.getenv("SPARKLE_ARCHIVE"):
+        shutil.copyfile(local_sdk, archive)
+    else:
+        run("curl", "--fail", "--location", "--retry", "3", "--proto", "=https", "-o", archive,
+            f"https://github.com/sparkle-project/Sparkle/releases/download/{SPARKLE}/Sparkle-{SPARKLE}.tar.xz")
     if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA:
         raise ValueError("Unexpected Sparkle archive")
     sdk = base / "sparkle"
