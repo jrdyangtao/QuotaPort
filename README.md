@@ -2,17 +2,51 @@
 
 <p align="center"><img src="docs/QuotaPort.png" width="112" alt="QuotaPort 灯塔图标"></p>
 
-# QuotaPort
+# QuotaPort 2.0.1
 
-在 Mac 菜单栏查看多个 Sub2API 和 CLIProxyAPI（CPA）站点的 ChatGPT 额度、重置卡，以及本机 Codex 和 Claude Code 的 Token 用量。
+在 Mac 菜单栏查看 Sub2API 和 CLIProxyAPI（CPA）的账号额度、重置时间与提醒，统计本机 Codex 和 Claude Code 用量。新版本还能追踪 Codex 会话参数变化，并在获授权的维护窗口内逐账号检测模型。
 
-**[下载最新版安装包 · Apple Silicon](https://github.com/jrdyangtao/QuotaPort/releases/latest/download/QuotaPort-arm64.pkg)**　·　[版本记录](https://github.com/jrdyangtao/QuotaPort/releases)　·　[问题反馈](https://github.com/jrdyangtao/QuotaPort/issues)
+**[下载 2.0.1 安装包](https://github.com/jrdyangtao/QuotaPort/releases/download/v2.0.1/QuotaPort-arm64.pkg)** · [校验文件](https://github.com/jrdyangtao/QuotaPort/releases/download/v2.0.1/SHA256SUMS) · [相对 1.1.0 的更新](CHANGELOG.md) · [检测手册](docs/model-monitor.md) · [反馈问题](https://github.com/jrdyangtao/QuotaPort/issues)
 
-适用于 macOS 13 或更高版本，限 Apple Silicon。首次安装只需下载上面的 PKG 文件。此版本采用临时签名，未通过 Apple 公证。若系统拦截，请先核对来源和 [SHA256SUMS](https://github.com/jrdyangtao/QuotaPort/releases/latest/download/SHA256SUMS)。确认可信后，可在「系统设置 → 隐私与安全性」允许本次打开。
+仅支持 **Apple Silicon，macOS 13 或更高版本**。应用采用 ad-hoc 临时签名，PKG 没有 Apple Developer ID Installer 签名，未经 Apple 公证。Sparkle 的更新签名不等于 Apple 公证。
 
-## 安装和更新
+## 安装、升级与回退
 
-打开安装包后按系统提示完成安装，在「应用程序」启动 QuotaPort。后续更新可在「设置 → 关于与更新」中完成，或在菜单栏点击「有更新」。
+- **首次安装**：从[同一版本页面](https://github.com/jrdyangtao/QuotaPort/releases/tag/v2.0.1)下载 PKG 和 `SHA256SUMS`。在下载目录运行下列命令，只有结果为 `OK` 且来源可信时才打开安装包。若 macOS 拦截，可在「系统设置 → 隐私与安全性」确认本次打开；不要关闭系统全局安全检查。安装后从「应用程序」启动，在菜单栏找 Q 图标。
+
+  ```sh
+  cd ~/Downloads
+  grep '  QuotaPort-arm64.pkg$' SHA256SUMS | shasum -a 256 -c -
+  ```
+
+- **从 1.1.0 升级**：先等写操作结束并退出，妥善备份正在使用的应用数据目录。重新打开后在「设置 → 关于与更新」检查并确认，或退出后安装 PKG。DMG 供应用内更新使用。沿用原应用标识与更新公钥。已有 `~/Library/Application Support/QuotaPort` 时优先使用；没有它时沿用已有的 `QuotaLens` 目录，不要手动合并。首次可能重新索引本机日志；旧 HTTP 站点需重新核对地址并明确确认风险，未确认不会自动使用保存的密钥。
+- **回退**：先确保全部临时授权已撤销、调度已恢复，并确认没有在跑的任务；存在待恢复项时留在新版处理。备份当前数据后退出，取回并校验 [1.1.0 的 PKG](https://github.com/jrdyangtao/QuotaPort/releases/tag/v1.1.0)，必要时先将新版应用移出「应用程序」再安装。旧版不能处理新的恢复记录和报告；如有配置不兼容，退出后恢复升级前的完整备份，不要混用两个版本。回退不会撤回远端请求或费用。
+
+## 先选对检测方式
+
+| 目的 | 怎么做 | 是否产生推理请求 |
+| --- | --- | --- |
+| 查看本机参数变化 | 「模型检测 → 会话参数监测」，按需在「用量设置」添加 Codex Home | 否。只读本机日志，不是上游模型身份证明 |
+| 用自己部署的服务测试 | 逐账号检测选择本地 Chanshui，默认 `http://127.0.0.1:61001`；另行部署可信服务，关闭外部代理池 | 是。服务在同机，**网关仍会向上游推理并可能收费**，不会自动转向官网 |
+| 委托第三方检测 | 选择 Chanshui 官网（默认选项，不自动提交），只适用于获准外发的公网 HTTPS 网关 | 是。第三方收到网关地址、模型、限时授权和测试内容，报告或作品可能公开。不要用于保密环境 |
+
+**只想看额度或模型变化，不必登录检测账号，也不必开始检测。** 例如把 `~/Work/.codex` 加到「额外 Codex Home」，展开最近的会话，即可对照模型、推理等级、上下文上限和变更时间。没有对应设置记录只表示原因未知，并不证明服务商更换了模型。可在「用量设置」开启通知。
+
+### 第一次逐账号检测：从一个隔离账号开始
+
+1. **先停流再操作**。只用有维护权限的独立测试池，排空请求、禁止其他管理端写入，确认无跨池回退。检测会暂时改变同池账号的调度或启用状态，Sub2API 的调度开关还会影响该账号的其他分组。不能停流就不要检测。
+2. 在「逐账号检测」选站点、分组、一个账号及实际支持的模型。Sub2API 分别检查管理分组权限和普通用户会话；按需完成 TOTP。CPA 本机模式使用单独的站点推理 Key；CPA 官网必须是符合要求的独立 v8 部署，先核验[同源限时组件](docs/cpa-public-guard.md)，不支持绘图或完整预设。不要把管理密钥当作推理 Key。
+3. 以本地 Sub2API 为例，先测试连接，再选快速预设、并发 1、关闭绘图。只读连接测试不提交推理。核对协议、授权金额、目标和停流范围后再确认。每批 1–20 个账号，**逐个**执行。临时 Key 默认每账号 5 美元，两个账号即授权 10 美元，并非费用预估或绝对硬上限。第三方直连时本机不能强制限制 Sub2API 的调用次数或模型；取消、超时和截断都不保证免费。
+4. **先看撤权与恢复，再读报告**。中断后先联网，按「紧急恢复 / 复核」提示处理；不要删除恢复目录、强制退出或盲目重开调度。若账号、版本或权限冲突，请管理员核对原始状态。撤权到期不等于调度已经恢复。
+
+### 如何调并发、等报告和核费用
+
+- **并发与绘图**：Web 快速、标准、深入预设可设单任务并发 1–32（默认 1），不是账号并行数，也不是实测速率。自定义 v1 不提供并发选项。鹈鹕绘图默认关闭，需另行授权；「仅画鹈鹕」是另一次可能收费的新任务，不补账号分。只预览经安全重建的匹配 SVG，不运行返回的 HTML。延长等待不能修复上游已截断的内容。
+- **独立时限**：单请求默认 360 秒，普通 / 绘图目标默认 15 / 20 分钟，读报告 60 秒，核费 300 秒。Sub2API 临时 Key 默认 10 分钟，设为 2–20 分钟，超过 10 分钟另行确认且不续签；CPA 最多 8 分钟。更早到期的授权、会话或服务限制优先。详见[时限与断点](docs/model-monitor.md#时限撤权与断点)。
+- **只读续取**：已取得可信任务回执且恢复完成，才可从历史续取原报告或本人作品；不重新建任务、不补发推理。可选自动续取最多 6 轮、3 分钟；重启后只手动续取，最长 24 小时或上游更早到期。无可信回执不按时间猜配。
+- **看懂费用**：独立报告不等于账号核验。Sub2API 仅按原临时 Key 和精确请求记录核费，1–3 路并发，默认 3；可选失败后再自动核一次。例：57 次请求、55 条账单、核实 30 条，只显示 30 条小计，总额未知。手动「仅复核已有用量」需再次确认，不创建 Key、不改调度、不补分。CPA 不事后猜账。
+
+服务版本、限流、代理是否保留追踪头和用量入库延迟都会影响结果。指纹相似度不是身份认证，证据不全时保留可核对的报告，不给出可信账号分。更多信息见[报告、导出与隐私](docs/model-monitor.md#chanshui-独立报告指纹与账号核验)。
 
 ## 菜单栏快捷面板
 
@@ -20,7 +54,7 @@
 
 面板跟随 macOS 浅色与深色外观。点击「全部站点」可按平台或站点筛选。账号下方可查看重置卡、到期提醒等信息，5h 和 7D 两列的时间分别表示对应窗口何时重置。将鼠标移到时间上可查看完整日期。
 
-切到「Token 用量」可查看本机用量。会话进行中优先显示当前活动和最近两条会话，空闲时显示项目或 Bot 排行。按 ⌘O 可打开对应的主窗口页面。文中截图均使用模拟数据。
+切到「Token 用量」可查看本机用量。会话进行中优先显示当前活动和最近两条会话，空闲时显示项目或 Bot 排行。按 ⌘O 可打开对应的主窗口页面。文中截图均使用模拟数据，展示基础功能。
 
 ## 启用或停用 Sub2API 账号
 
@@ -45,21 +79,22 @@
 | 统计范围 | 选择全部、仅启用或仅调度中。共用同一数据库的镜像站点可以手动关联去重 |
 | 提醒 | 提示受 5h 限制可能用不完的周额度，以及有效期不足 7 天的重置卡。周额度提醒取决于消耗比例和重置时间，属于估算 |
 | Token 用量 | 查看小时、周、月和历史统计、项目明细、运行中的会话及 Orca 名称。鼠标悬停图表查看数值。价格按内置费率估算 |
+| [模型检测](docs/model-monitor.md) | 会话监测只读本机。逐账号新检测仅可选择 Chanshui 官网（默认选项，不自动外发）或同机回环服务，不需导入库。Web 预设可设单任务并发 1–32，默认 1，绘图默认关闭；自定义 v1 不提供并发设置。高级设置可配置分层时限；Sub2API 临时 Key 默认 10 分钟，延长须单独确认且不续签。撤权恢复后可只读续取原报告、本人作品和断点核费。官网传输和绘图均需单独确认，CPA 官网仅允许同源保护组件支持的板块。 |
 | 远程管理 | 可在账号详情单次授权 Sub2API 启停，也可按站点授权启停、调度或手动使用重置卡。操作前检查目标账号及站点，结果不明确时先刷新核实 |
-
-<p><img src="docs/controls-menu.png" width="300" alt="菜单栏账号操作">　<img src="docs/updates.png" width="405" alt="关于与更新"></p>
 
 ### 添加站点
 
-点击齿轮 →「站点管理」→「添加站点」，输入可信的 HTTPS 地址和管理密钥。先点「测试连接」，再点「保存并同步」。
+点击齿轮 →「站点管理」→「添加站点」，输入可信的 HTTPS 地址和管理密钥。先点「测试连接」，再点「保存并同步」。支持端口、路径前缀、`/v1` 和完整推理端点；仅在明确确认明文风险后，回环或私网 IP 才可用 HTTP（如 `http://127.0.0.1:8317/proxy`）。管理密钥与推理 Key 不通用。
 
-- **Sub2API** 建议使用限定为 OpenAI OAuth 账号的受限管理密钥，授予 `accounts.read`、`accounts.identity.read` 和 `openai.quota.read`。启停与调度还需 `accounts.status`，手动用卡另需 `openai.quota.reset`。账号状态和调度开关相互独立。
+- **Sub2API** 建议使用限定为 OpenAI OAuth 账号的受限管理密钥，授予 `accounts.read`、`accounts.identity.read` 和 `openai.quota.read`。启停与调度还需 `accounts.status`，手动用卡另需 `openai.quota.reset`。账号状态和调度开关相互独立。上述额度权限不保证可读管理分组或用量；逐账号检测前请分别检查管理分组和用户会话，不要把管理端 403 当成用户密码错误。
 - **CLIProxyAPI** 使用管理端的 Management Key。应用支持 v8 和 v0 管理接口。远程启停针对可核验的文件凭据，具体能力取决于服务端版本。管理密钥本身权限较高，请限制管理接口的网络访问范围。
 - **重置卡** 仅在服务端支持且本人授权时手动使用。卡片可能不可退回。若站点已配置自动用卡，先核对规则，避免重复消耗。
 
 ### 数据与隐私
 
 全新安装的应用数据保存在 `~/Library/Application Support/QuotaPort`。勾选「在本机记住密钥」后，站点管理密钥在本机加密保存，解密材料也保存在同一用户的应用目录中。日常启动无需访问钥匙串。请保护 Mac 登录账号和备份，勿共享该目录。
+
+「模型检测 → 逐账号检测」的 Sub2API 普通用户登录与管理密钥分开。默认临时登录；可选「记住账号和密码」，完成登录、所需二次验证及用户分组读取后，保存到独立的本地加密库 `Sub2Logins`。密钥也在该目录，请保护账户和备份；不访问旧登录钥匙串，首次使用此功能需自行输入。新建临时 Key 默认每账号 5.00 美元，是授权额度，不是预计费用。重启或会话过期后可点已记住的账号重新登录，仍需完成站点验证。改址或移除站点前，若不再使用，请先点「忘记账号和密码」。[登录与隐私说明](docs/model-monitor.md#sub2api-记住登录)
 
 用量统计读取本机日志与 SQLite 元数据，Orca 名称在本机匹配。更新只访问 GitHub 及其发布文件存储，更新请求不携带站点密钥、账号清单和聊天记录。反馈问题前请移除截图中的账号、站点地址和项目名。
 
@@ -69,17 +104,28 @@
 
 更新使用 [Sparkle 2](https://sparkle-project.org/)。客户端会验证更新清单和 DMG 的 Ed25519 签名，安装前等待远程写操作完成。更新源暂不可用时仍可监测额度。若要手动恢复，请退出应用并安装最新的 PKG。
 
-## 构建
+## 从源码构建
 
-需要 Apple Silicon Mac、Xcode Command Line Tools、Go 1.25 和 Python 3。在仓库根目录执行
+需要 Apple Silicon Mac、Xcode Command Line Tools、Go 1.25 及以上版本和 Python 3.9+。在仓库根目录执行
 
 ```sh
 go vet ./...
 go test -count=1 ./...
+go test -race -count=1 ./...
 python3 scripts/build.py
 ```
 
-构建脚本会下载固定版本的 Sparkle 并核对 SHA-256，输出文件位于 `downloads/`。浏览器回归测试使用 Python Playwright 和 Chromium，例如 `python3 scripts/appearance_test.py` 和 `python3 scripts/updates_test.py`。首次运行前请安装相应依赖。
+脚本下载固定的 Sparkle 2.11.0 并核对 SHA-256，也可通过 `SPARKLE_ARCHIVE` 指向同一份本地归档。Go 依赖已缓存时可设置 `GOPROXY=off`。`downloads/` 中的 PKG、DMG 和校验文件是本地构建，不含正式更新签名。不要用它们覆盖发布资产。
 
-发布者请参阅[签名与发布步骤](release/README.md)。第三方许可证见 [purego](PUREGO-LICENSE)、[compress](COMPRESS-LICENSE) 和应用资源中的 SPARKLE-LICENSE。
+前端回归使用 Python Playwright、Chromium 和模拟桥接，可用 `CHROMIUM` 指定浏览器可执行文件。安装好依赖后运行：
+
+```sh
+for suite in models appearance cards controls groups panel ui updates usage; do
+  python3 "scripts/${suite}_test.py" || exit 1
+done
+```
+
+Go 测试使用回环假站。部分开发对照需另备本地授权材料，未提供会跳过，详见[来源与验证](docs/model-monitor.md#来源与验证)。不需要生产站点、真实账单或推理密钥。
+
+发布者请参阅[签名与发布步骤](release/README.md)。第三方许可证见 [purego](PUREGO-LICENSE)、[compress](COMPRESS-LICENSE)、[模型检测声明](MODEL-MONITOR-NOTICES) 和应用资源中的 SPARKLE-LICENSE。
 
