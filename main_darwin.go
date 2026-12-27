@@ -433,7 +433,10 @@ func main() {
 			ok := objc.Send[bool](board, sel("setString:forType:"), ns(windowPrompt()), ns("public.utf8-plain-text"))
 			runJS(web, fmt.Sprintf("window.auditCopied?.(%t)", ok))
 			return
-		case "nativeReview", "nativeForget", "auditVerify", "auditResume", "windowCheckAdmin", "windowCheckUser", "windowBrowse", "windowLogin", "windowSavedLogin", "windowEraseLogin", "windowOTP", "windowDismiss", "windowForget", "windowStart", "windowPreview", "windowPing", "windowRecover", "probeCancel", "probeClear":
+		case "quickRead":
+			runJS(web, probes.quickRead(r.Probe.ReportRef))
+			return
+		case "quickSave", "quickDelete", "nativeReview", "nativeForget", "auditVerify", "auditResume", "windowCheckAdmin", "windowCheckUser", "windowBrowse", "windowLogin", "windowSavedLogin", "windowEraseLogin", "windowOTP", "windowDismiss", "windowForget", "windowStart", "windowPreview", "windowPing", "windowRecover", "probeCancel", "probeClear":
 			probes.handle(r.Action, r.Probe)
 			runJS(web, probes.script())
 			bar.ProbeIssues = probes.issues(time.Now())
@@ -537,9 +540,15 @@ func main() {
 		}
 		if e.Event == "ready" || e.Event == "snapshot" || e.Event == "partial" {
 			currentPrefs = e.Prefs
+			if bootStarted {
+				runJS(web, probes.quickSitesScript())
+			}
 		}
 		if e.Event == "forgotten" {
 			currentPrefs = Preferences{Minutes: 5}
+			if bootStarted {
+				runJS(web, "window.quickOrigins?.({})")
+			}
 		}
 		if e.CardHistory != nil {
 			cardHistory = e.CardHistory

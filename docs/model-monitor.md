@@ -1,6 +1,6 @@
 # 模型检测（Apple Silicon，macOS 13+）
 
-在主窗口选择「模型检测」，或从菜单栏快捷面板底部打开。逐账号新检测只提供 **Chanshui 官网（默认选中）** 和 **本地 Chanshui**。没有自动检测、引擎回退或旧检测方案自动迁移；保留已有本机记录、只读复核和紧急恢复。原有账号同步与软件更新独立。
+在主窗口选择「模型检测」，或从菜单栏快捷面板底部打开。逐账号检测提供 **叮咚鸡快速检测**、**Chanshui 官网（默认选中）** 和 **本地 Chanshui**。没有自动检测、引擎回退或旧检测方案自动迁移；保留已有本机记录、只读复核和紧急恢复。原有账号同步与软件更新独立。
 
 ## 仅查看本机会话
 
@@ -23,6 +23,17 @@
 4. 默认选中 **Chanshui 官网**，只接受另行授权的 Sub2API 或符合上述配套要求的 CPA 公网 HTTPS 网关；将网关地址、模型和本轮限额临时 Key 交给官方服务，外部服务接触合成题与回复。程序不上传管理员密钥和用户 JWT。Web 报告、模型与生成作品可能出现在公开历史及图集中，不要用于保密测试。Sub2API 第三方直连不能由本机强制限制请求次数或模型，远端 DNS、出站网络与 Key 计量仍需信任，仅适用经授权的可控公网测试站。官方 API 源码及文档写明报告可保留 30 天，不以仓库 README 中的旧保留期承诺隐私。公共接口没有可用的远端取消；取消停止本机轮询、关闭回环、撤销 Key，不会撤回已发送内容或费用。本地失败不切公网。
 5. 点击「开始检测 N 个账号」只打开确认框；核对本轮站点、组、协议、模型、强度、账号和额度，确认已停流、允许业务中断及恢复；公网传输另行勾选。取消不提交检测；改动范围或费用后重新确认。测试连接只在点击后读取选定引擎元数据，官网测试会接触官网，不传站点或 Key。每次只处理原本可用的必要同池成员。Sub2API `schedulable` 是账号全局开关，**同一个账号参与的其他分组也会暂时受影响**。原停用、失效、不相关记录不启用、不替换。不能保证在窗口内持续不可用的冷却、权限不足、缺少在途或版本信息等情况下保守拒绝。服务不提供写权限探测事务；只读预检、站点管理许可与 Key 回读并非对所有后续写入的承诺。
 
+### 叮咚鸡快速检测
+
+在维护窗口选择「叮咚鸡快速检测 · 本机直连」。可先选择内置题或编辑自己的题库，再选站点、分组、精确模型、协议及账号。CPA 使用本站独立推理 Key，Sub2API 使用本站普通用户登录后签发的限额临时 Key。与其他检测方式一样，需要停流、检查权限、核对目标并确认费用。每批最多 20 个目标，串行执行。此操作不连接 Chanshui，也不依赖额外部署。
+
+- 内置题只发送「叮咚鸡？」。最终可见回复含连续的「大狗叫」即命中。例如「大狗叫！🐶」可以命中。规则参考[大狗叫 Bench](https://github.com/XCM42-Orion/Dagoujiao-Bench/tree/6de91e5102d8884389db9e6a69066dd48202ccf1)。多种模型都曾命中，客户端、网关、推理强度也会影响回复。请将结果用于观察同一账号的变化，勿据此认证模型或停用账号。
+- 每个账号选一道题，独立请求 1、3、5 或 10 次，默认 3 次，推理强度 Low、Medium 或 High，默认 High。每次只发一条用户消息，设置 store=false，不携带历史、工具或预期答案。上限为每次 2,048 个输出 Token，含推理。网关必须支持所选协议的推理参数。网关自己的日志、缓存和计费规则仍然适用。
+- 「添加测试题」支持包含关键词、逐字一致、忽略标点与表情及空白后比较全文、任一关键词（每行一个）、Go 正则表达式。自定义题库最多 32 道，序列化后共 16 KiB。内置题只读。题目改动后，原记录保留，不能按新题直接复测旧题。
+- 检测历史按目标、站点、分组、模型、协议、题目版本、强度和次数区分，显示最近 12 轮趋势。跨平台比较仅在手动确认后展示。无计量时标为未知。CPA 核对追踪头和账号计数增量，费用以站点账单为准。Sub2API 撤权恢复后对照临时 Key 的完整用量和每一笔精确请求，缺报只能保留已核实小计。出现延迟时可在有效期内只读复核费用，不补发推理。
+- 部分命中或未命中可继续测试下一目标。请求失败、混号、撤权或恢复失败会停止批次，未核实结果不计入命中率。先处理待恢复项，再使用「复测本批异常账号」或「转入 Chanshui 深度复核」。后者预选本地 Chanshui 的深入预设，需要可用的同机服务。两种入口均重新读取可用目标，不沿用已提交的推理 Key 或费用确认，不会自动执行。
+- 问题正文、预期答案和快速检测最终可见回复保存在本机 ModelChecks/Quick 的加密文件。密钥同机，能读取整个目录的人可以解密。历史摘要含题目名称、规则、计量及结果。请勿在题目中填写敏感内容。点击「查看实际回复」时按记录读取，单条超过 16 KiB 或写入失败时无副本。清除检测历史或历史超过 100 条时，同步清理相应回复。题库单独管理，删除题目不会删除旧结果。检测不会写入普通会话的 Token 日志。
+
 ### Sub2API 记住登录
 
 - 核对站点和地址后输入普通用户邮箱和密码。「记住账号和密码」默认不选；勾选后只在登录、所需 TOTP 及用户分组读取成功后新增或更新。MFA 期间待保存密码只在内存暂存，取消、切站、忘记、失败或挑战过期后不再用于保存；验证码、刷新令牌不保存。HTTPS 优先，私网明文仍须确认。
@@ -39,7 +50,7 @@
 
 - `ModelChecks/Recovery` 内使用私有目录、进程互斥锁、原子写入、同步落盘和解密回读。授权范围与原调度先存，逐项记录写入意图及回读版本。只回滚由本轮从开转关且身份与写后版本一致的项；原本关闭的项不会被打开。重新查询 Key 的随机名称、ID、所属用户、随机密钥摘要后才删除，并复核按名称空集和按 ID 不存在。管理员改动、写入后断网而拿不到版本、创建结果不明、撤销失败等均停止，不盲目复写。新检测会被未清事项阻止。
 - 待恢复文件为本机加密暂存，包含恢复所需的站点管理授权和 Sub2API 用户 JWT；推理 Key 不存盘。密文和本地封装密钥都位于本机，不能防止掌握本机权限的人读取二者。不要删除恢复目录或在有待恢复项时换回旧版。退出或崩溃后独立无界面守护进程只尝试恢复，重启自动复核；休眠或时钟跳变触发停止和恢复。断网请先恢复网络，再点「紧急恢复 / 复核」。JWT 过期可提供同用户新令牌；管理员冲突由管理员先人工核对恢复，程序不猜测所有权。钥匙创建回执丢失且查无此项时可能要等待创建时的最长生存期再复核。
-- 本地代理逐次捕获 CPA `X-CPA-TRACE-ID` 或 Sub2API `X-Client-Request-ID`。CPA 要求索引唯一匹配、没有重放，目标成功增量等于转发数且相关失败和其他账号成功数不变；不消费统计队列，不读含密钥的用量接口。Sub2API 交叉核对临时 Key 的完整用量集合与每个精确的唯一请求记录（回环额外要求与捕获的 `client:` 标识集合相同），要求目标、分组、Key、模型、协议、费用及上游映射一致。Sub2API 公网无法捕获本机回执，另需官方任务计数和新 Key 计量一一相符；CPA 公网由同源组件捕获逐次追踪，核对签名回执、启用范围与 CPA 计数。任何证据缺失、部分失败、混号或恢复失败不输出可信账号级分数。结果不是上游身份认证；独立报告按下述机制脱敏保存，不保存原始回复、请求追踪 ID 或密钥。跨平台对比要求用户独立确认同一身份，只并列同模型、协议、引擎与强度的数据。
+- 本地代理逐次捕获 CPA `X-CPA-TRACE-ID` 或 Sub2API `X-Client-Request-ID`。CPA 要求索引唯一匹配、没有重放，目标成功增量等于转发数且相关失败和其他账号成功数不变；不消费统计队列，不读含密钥的用量接口。Sub2API 交叉核对临时 Key 的完整用量集合与每个精确的唯一请求记录（回环额外要求与捕获的 `client:` 标识集合相同），要求目标、分组、Key、模型、协议、费用及上游映射一致。Sub2API 公网无法捕获本机回执，另需官方任务计数和新 Key 计量一一相符；CPA 公网由同源组件捕获逐次追踪，核对签名回执、启用范围与 CPA 计数。任何证据缺失、部分失败、混号或恢复失败不输出可信账号级分数。结果不是上游身份认证；Chanshui 独立报告按下述机制脱敏保存，不保存原始回复、请求追踪 ID 或密钥。跨平台对比要求用户独立确认同一身份，只并列同模型、协议、引擎与强度的数据。
 - 协议依据：[CPA 固定版本路由](https://github.com/router-for-me/CLIProxyAPI/blob/49290bdec9e0eb8fb5b0f7c37300e1de2c404daa/internal/api/server_management_v8.go)、[追踪头](https://github.com/router-for-me/CLIProxyAPI/blob/49290bdec9e0eb8fb5b0f7c37300e1de2c404daa/internal/logging/cpa_trace.go)、[Sub2API 用户路由](https://github.com/Wei-Shaw/sub2api/blob/bbdd6de93857a7c3c1a678488f9a963ba4406896/backend/internal/server/routes/user.go)、[用户 Key](https://github.com/Wei-Shaw/sub2api/blob/bbdd6de93857a7c3c1a678488f9a963ba4406896/backend/internal/handler/api_key_handler.go)、[Chanshui 文档](https://chanshui.dev/docs)及[公开 API 实现](https://github.com/kiss-kedaya/chanshui/blob/38d76e9e3034daadc5bfce7d0fad6c7bb63d7492/internal/api/public.go)。CPA v8 的 `observability/requests/in-flight` 计数只适用独立实例，Home 模式可能为零；普通 v0 没有回移相应能力时拒绝维护窗口，原账号入口保留。Sub2API 的调度同步、反向代理保留响应头、计费入库及时性及实际权限均须管理员核实。
 
 ### Chanshui 独立报告、指纹与账号核验
@@ -72,7 +83,7 @@
 
 查阅 [is-gpt-nerfed](https://github.com/kiyoakii/is-gpt-nerfed/tree/ff0d7c0c8fdc8713273b6570b1ada1838eaad84c) 的 `nerfed` 日志扫描、[ModelTrace](https://github.com/xqy2006/ModelTrace/tree/c7faf6b1e152a28a06702c094ec2b6bcf1de0fc0) 的 `challenge_suite.py`、`fingerprint.py` 和 [Chanshui](https://github.com/kiss-kedaya/chanshui/tree/38d76e9e3034daadc5bfce7d0fad6c7bb63d7492) 的 `internal/tokenizer`、`internal/fingerprint`。三者代码采用 MIT；[Chanshui 的第三方说明](https://github.com/kiss-kedaya/chanshui/blob/38d76e9e3034daadc5bfce7d0fad6c7bb63d7492/THIRD_PARTY_NOTICES.md) 明确不替第三方数据重新授权。不打包 Chanshui 或 dubias 派生矩阵、原始参考回复、第三方字体或分词词表，不宣称复现上游准确率。声明见 [MODEL-MONITOR-NOTICES](../MODEL-MONITOR-NOTICES)，也随应用资源分发。
 
-开发验证沿用 README 的 `go vet ./...`、`go test -count=1 ./...`、`python3 scripts/build.py`。`go test -race -count=1 ./...` 可检查竞态；可选设置 `QUOTAPORT_TEST_VOCABS` 为包含 `o200k_base.tiktoken` 和 `cl100k_base.tiktoken` 的绝对目录，测试不会自动下载。浏览器测试 `python3 scripts/models_test.py` 使用模拟桥接；Go 探针测试只访问回环模拟端点，不需要真实模型、账号或密钥。Python 和 Playwright 仅用于开发验证，不是应用运行依赖。
+开发验证沿用 README 的 `go vet ./...`、`go test -count=1 ./...`、`python3 scripts/build.py`。`go test -race -count=1 ./...` 可检查竞态；可选设置 `QUOTAPORT_TEST_VOCABS` 为包含 `o200k_base.tiktoken` 和 `cl100k_base.tiktoken` 的绝对目录，测试不会自动下载。浏览器测试 `python3 scripts/models_test.py` 和 `python3 scripts/quick_test.py` 使用模拟桥接。Go 探针测试只访问回环模拟端点，不需要真实模型、账号或密钥。Python 和 Playwright 仅用于开发验证，不是应用运行依赖。
 
 ### 可选的离线评分对照（macOS）
 

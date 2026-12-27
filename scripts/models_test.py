@@ -41,7 +41,7 @@ with sync_playwright() as pw:
     assert not p.locator("#modelSessions img").count()
     assert not p.locator('#probeOpen,#probeForm,#probeFromAccount,#bankManage,#csPanel,#winNative').count()
     assert '站点与渠道检测' not in p.inner_text('#modelPage')
-    assert p.locator('#winEngine option').evaluate_all('a=>a.map(o=>o.value)')==['public','local']
+    assert p.locator('#winEngine option').evaluate_all('a=>a.map(o=>o.value)')==['public','local','quick']
     assert p.input_value('#winConcurrency')=='1' and not p.is_checked('#winPelican')
     assert not p.evaluate("events.some(e=>['windowPing','windowStart','probeStart'].includes(e.action))")
     p.evaluate("receiveProbes({step:2,total:3,busy:true,area:'window'})")

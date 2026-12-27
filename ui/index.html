@@ -120,13 +120,36 @@
     <div class="probeFields">
      <label>分组模型<select id="winCandidates"></select></label>
      <label>精确模型 ID · 可自定义<input id="winModel" maxlength="96" autocomplete="off" spellcheck="false" placeholder="选择候选或直接输入"></label>
-     <label>检测服务<select id="winEngine"><option value="public">Chanshui 官网（默认）</option><option value="local">本地 Chanshui</option></select></label>
+     <label>检测方式<select id="winEngine"><option value="public">Chanshui 官网（默认）</option><option value="local">本地 Chanshui</option><option value="quick">叮咚鸡快速检测 · 本机直连</option></select></label>
      <label id="winModeBox">强度<select id="winMode"><option value="fast">快速</option><option value="standard">标准</option><option value="deep">深入</option><option value="custom">自定义板块</option><option value="solo">仅画鹈鹕 · v1 新任务</option></select></label>
     </div>
     <div class="probeFields">
      <label>单次检测并发数（1–32）<input type="number" id="winConcurrency" min="1" max="32" step="1" value="1"></label>
      <label><input id="winPelican" type="checkbox">画鹈鹕（可能增加费用）</label>
     </div>
+    <section id="quickBox" hidden>
+     <div class="uHead"><h3>快速检测</h3><b id="quickEstimate"></b></div>
+     <div class="probeFields">
+      <label>测试题库<select id="quickPick" aria-label="测试题库"></select></label>
+      <label>推理强度<select id="quickEffort"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option></select></label>
+     </div>
+     <div class="winLine"><span>每账号独立请求次数</span><div class="quickTimes" role="group" aria-label="每账号检测次数">
+      <label><input type="radio" name="quickN" value="1">1 次</label><label><input type="radio" name="quickN" value="3" checked>3 次</label><label><input type="radio" name="quickN" value="5">5 次</label><label><input type="radio" name="quickN" value="10">10 次</label>
+     </div></div>
+     <div class="quickExample"><div><small>发送问题</small><strong id="quickPrompt"></strong></div><div><small id="quickRule"></small><strong id="quickAnswer"></strong></div></div>
+     <div class="winLine"><button id="quickAdd">＋ 添加测试题</button><button id="quickEdit">编辑</button><button id="quickDelete" class="danger">删除</button></div>
+     <section id="quickEditor" hidden>
+      <div class="probeFields">
+       <label>题目名称<input id="quickName" maxlength="64" autocomplete="off"></label>
+       <label>匹配规则<select id="quickMode"><option value="contains">包含关键词</option><option value="exact">完全一致</option><option value="plain">忽略标点、表情及空白</option><option value="any">任一关键词</option><option value="regex">正则表达式</option></select></label>
+      </div>
+      <label>发送给模型的问题<textarea id="quickText" rows="3" maxlength="2048" spellcheck="false"></textarea></label>
+      <label>预期答案 · 仅本机使用<textarea id="quickExpected" rows="2" maxlength="1024" spellcheck="false"></textarea></label>
+      <p id="quickHint"></p><p>请勿填写敏感信息。自定义题库在本机加密保存。</p>
+      <div class="winLine"><button id="quickSave">保存题目</button><button id="quickDiscard">取消编辑</button></div>
+     </section>
+     <div id="quickNote" role="status"></div>
+    </section>
     <p id="winServiceNote" role="status"></p>
     <div id="winGuardBox" class="winLine" hidden><button id="winGuard">核验公网组件</button><span id="winGuardNote" role="status"></span></div>
     <div id="winCustom" hidden></div>
@@ -151,13 +174,13 @@
       <label>含绘图账号（分钟，1–30）<input type="number" id="winDrawing" min="1" max="30" value="20"></label>
       <label>每次读报告 / 作品（秒，5–90）<input type="number" id="winReadSec" min="5" max="90" value="60"></label>
      </div>
-     <p>Web 和 v1 按请求传 timeout，并非整项任务时长。绘图可能等待识图；上游响应头、网关、输出与模型限制仍生效，延长等待不保证消除截断。CPA 每账号最多 8 分钟，本机仍限制单请求输出 32,768 Token。</p>
+     <p id="winChanshuiTimes">Web 和 v1 按请求传 timeout，并非整项任务时长。绘图可能等待识图；上游响应头、网关、输出与模型限制仍生效，延长等待不保证消除截断。CPA 每账号最多 8 分钟，本机仍限制单请求输出 32,768 Token。</p>
      <label><input type="checkbox" id="winAutoRead">撤权恢复后自动续取同源原报告 / 本人作品（仅 GET，最多 6 轮、3 分钟）</label>
      <div id="winSubTimes"><h3>仅 Sub2API</h3><div class="probeFields">
       <label>临时 Key（分钟，2–20）<input type="number" id="winLease" min="2" max="20" value="10"></label>
       <label>每轮核费（秒，10–600）<input type="number" id="winVerify" min="10" max="600" value="300"></label>
       <label>核费并发（1–3）<input type="number" id="winWorkers" min="1" max="3" value="3"></label>
-     </div><p>默认 Key 10 分钟，超过 10 分钟必须另行确认。会话、批次、账号与 Key 以先到者为准，预留恢复时间，不自动续签。报告和账单可在恢复后只读续取，最长保留续取资格 24 小时，重启后仅手动。</p>
+     </div><p id="winChanshuiKey">默认 Key 10 分钟，超过 10 分钟必须另行确认。会话、批次、账号与 Key 以先到者为准，预留恢复时间，不自动续签。报告和账单可在恢复后只读续取，最长保留续取资格 24 小时，重启后仅手动。</p>
      <label><input type="checkbox" id="winAutoVerify">核费暂缺或超时后自动断点复核 1 次（只查已有用量，不补账号分）</label></div>
     </details>
     <div class="winLine"><button id="winRun" disabled>开始检测 0 个账号</button><span id="winWhy" role="status"></span><button id="winFix">去处理</button></div>
@@ -172,6 +195,7 @@
     </dialog>
    </section>
    <details><summary>选择检测方式与部署说明</summary>
+    <p>快速检测直接向本站发送单题，预期答案仅供本机匹配。命中率仅反映该题的表现，无法证明模型身份。每个目标结束先尝试恢复，检测历史最多保留 100 条。回复仅保存在本机加密文件中，可随历史一起清除。</p>
     <p>官网使用第三方服务；选择本地须另行启动同机服务，无需导入数据。私网请在本机部署 Chanshui 并允许可信回环，服务与 QuotaPort 必须共享本机回环；本地失败绝不转公网。公网可达的 Sub2API 免部署，可单独授权官方服务。原版 CPA 缺少可核验的服务端限时授权。公网需独立 v8、同源 qp-cpa-guard/1 和维护隔离，选模型后点「核验公网组件」。本地或公网只给检测服务临时授权，不交出站点长期 Key。</p>
     <p>请在站点设置开启 CPA 账号管理或 Sub2API 调度管理。仅支持能核验在途、凭据和追踪的独立 CPA 及可核对账号、分组、用量的 Sub2API。后者须登录有权绑定分组的本站用户（非管理 Key），能创建、查询、更新、删除绑定现有组的限额 Key。创建先限一天，立即缩短为确认的时长并回读后才使用（默认 10 分钟）。每账号检测以授权和高级设置中的较短时限为准，Chanshui 提交间隔至少 61 秒。取消关闭转发并撤销授权，不保证第三方工作线程停止。</p>
     <button id="winDocs">官网与文档 ↗</button> <button id="winSource">开源仓库 ↗</button> <button id="winCopy">复制本机 AI 部署提示词</button><span id="winCopyResult"></span>
@@ -179,6 +203,8 @@
   </article>
   <article class="uCard">
    <div class="uHead"><h2>检测用量与历史趋势</h2><button id="probeClear" hidden>清除检测历史…</button></div>
+   <section id="quickLatest" hidden></section>
+   <p id="quickFeedback" role="status" class="attention"></p>
    <details id="winCompare"><summary>跨平台对比 · 手动核对同一账号</summary>
     <div class="probeFields"><select id="winLeft"></select><select id="winRight"></select></div>
     <label><input type="checkbox" id="winPair">我已独立核对两条记录为同一身份（不凭昵称或排序自动匹配）</label><p id="winDiff"></p></details>

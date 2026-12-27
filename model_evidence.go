@@ -147,6 +147,7 @@ const (
 )
 
 type modelReport struct {
+	Quick                       *quickReport        `json:",omitempty"`
 	Build, Strategy, Classifier string              `json:",omitempty"`
 	FormatMode                  string              `json:",omitempty"`
 	Recovery, RecoveryFault     string              `json:",omitempty"`
@@ -191,9 +192,15 @@ type modelReport struct {
 }
 
 func (r modelReport) issue() bool {
+	if r.Quick != nil && r.coherent() {
+		return r.Quick.Hits < r.Quick.Planned
+	}
 	return r.RecoveryFault != "" || r.Audit != nil && r.Audit.Suspect && r.coherent() || r.Bank != nil && r.Bank.Candidate != "" && r.Bank.Candidate != r.Model || r.Fault != "" && r.Fault != "已取消" && !r.Incomplete || r.Identity == "身份疑点" || r.Ability == "能力下降迹象"
 }
 func (r modelReport) coherent() bool {
+	if q := r.Quick; q != nil && (r.Incomplete || r.Binding != "window" || r.Engine != quickEngine || r.Recovery == "" || q.Planned != r.Requests || len(q.Trials) != q.Planned) {
+		return false
+	}
 	if r.RecoveryFault != "" || r.NativeCheck != nil && (r.NativeCheck.State != "complete" || r.NativeCheck.Passed != r.Requests || r.Recovery != "已撤权并恢复") {
 		return false
 	}
@@ -228,6 +235,9 @@ func (r modelReport) complete() bool {
 	return r.coherent() && r.Bank == nil && r.Requests == 12 && r.Fault == "" && r.Features.Numeric && r.Features.Behavior && r.Features.Tokenizer && r.Answered == 3 && r.Metered == r.Requests
 }
 func (r *modelReport) evaluate(history []modelReport, enroll bool) {
+	if r.Quick != nil {
+		return
+	}
 	if len(r.Steps) > 0 {
 		state := "仅渠道，未验证账号"
 		switch r.Binding {

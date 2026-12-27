@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	errAuditMode     = errors.New("旧版或未知检测配置已停用，请重新选择 Chanshui 官网或同机服务并确认；未提交任务")
+	errAuditMode     = errors.New("旧版或未知检测配置已停用，请重新选择检测方式并确认；未提交任务")
 	errAuditWeb      = errors.New("服务不支持所需的 Chanshui Web 加密接口或响应不兼容；未降级、未重试")
 	errAuditParallel = errors.New("Web 单任务并发须为 1–32 的整数；自定义 v1 不支持指定并发，不能模拟或降级")
 	errAuditDraw     = errors.New("鹈鹕绘图需要单独费用授权和服务支持；CPA 公网组件不支持绘图")
@@ -25,6 +25,12 @@ var (
 // Only explicit, current UI contracts are allowed into the scheduler. The zero
 // value never means public, nor Web's special unbounded concurrency of zero.
 func (o windowOptions) checkService(start bool) error {
+	if o.Engine == quickEngine && start {
+		return o.validateQuick()
+	}
+	if o.Quick != nil {
+		return errAuditMode
+	}
 	if (o.Engine != "local" && o.Engine != "public") || o.Embedded != (embeddedOptions{}) || o.Engine == "local" && (o.Transfer || o.GuardConsent) || start && o.Metadata {
 		return errAuditMode
 	}

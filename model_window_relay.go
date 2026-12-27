@@ -61,7 +61,7 @@ func newRelay(ctx context.Context, p *recoveryPlan, in probeInput, secret string
 	if p.Key != nil && p.Key.Expires > 0 {
 		r.deadline = min(r.deadline, p.Key.Expires)
 	}
-	if in.Window.Engine == "local" && in.Window.API != "" {
+	if (in.Window.Engine == "local" || in.Window.Engine == quickEngine) && in.Window.API != "" {
 		r.check = in.check
 	}
 	if in.Window.API == "web" && in.Window.Concurrency >= 1 && in.Window.Concurrency <= 32 {

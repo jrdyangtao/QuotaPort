@@ -52,6 +52,9 @@ type nativeBinding struct {
 }
 
 func nativeSeal(r modelReport, ref string) string {
+	if r.Quick != nil {
+		return identity("quick-1", ref, r.At, r.SiteScope, r.Model, r.Protocol, r.Target, r.Requests, r.Engine, r.Quick.quickOptions, r.Quick.Planned)
+	}
 	return identity("native-v5", ref, r.At, r.SiteScope, r.Model, r.Protocol, r.Target, r.Requests)
 }
 func (p *recoveryPlan) pinNative(r *modelReport, ids []string) {
@@ -76,7 +79,7 @@ func (q *nativeBinding) valid(w windowConn, r modelReport) bool {
 	return v != nil && reportPattern.MatchString(v.Ref) && q != nil && q.Seal == nativeSeal(r, v.Ref) &&
 		q.Until > time.Now().Unix() && q.Origin == auditOrigin(w) && !w.cpa() && q.Group == w.Group && q.KeyID > 0 && q.Account > 0 &&
 		q.Expected == r.Requests && r.Requests > 0 && r.Requests <= 18 && len(q.Local) <= r.Requests &&
-		siteScope(w.Site) == r.SiteScope && w.Model == r.Model && r.Engine == "native" && r.Binding == "window" &&
+		siteScope(w.Site) == r.SiteScope && w.Model == r.Model && (r.Engine == "native" && r.Quick == nil || r.Engine == quickEngine && r.Quick != nil) && r.Binding == "window" &&
 		r.Target != "" && (r.Protocol == chatProtocol || r.Protocol == responsesProtocol)
 }
 func (q *nativeBinding) verifyNative(parent context.Context, w windowConn, r *modelReport, live func() bool) (err error) {

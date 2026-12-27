@@ -44,6 +44,8 @@ type probeStep struct {
 
 func outputLimit(kind string, native bool) int {
 	switch kind {
+	case quickEngine:
+		return quickCap
 	case "art":
 		return artOutputLimit
 	case "bank", "style":

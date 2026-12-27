@@ -27,6 +27,7 @@ var (
 )
 
 type windowOptions struct {
+	Quick                                              *quickOptions `json:",omitempty"`
 	Times                                              auditLimits
 	API                                                string
 	Concurrency                                        int
