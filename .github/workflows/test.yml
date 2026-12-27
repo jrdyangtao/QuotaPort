@@ -28,3 +28,11 @@ jobs:
           name: QuotaPort-arm64
           path: downloads/
           retention-days: 5
+      - name: Upload standalone Apple Silicon installer for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: downloads/QuotaPort-arm64.pkg
+          archive: false
+          if-no-files-found: error
+          retention-days: 5
