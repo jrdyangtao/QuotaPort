@@ -192,6 +192,8 @@ function windowSites(){
 // The backend owns the question revision. A start message carries its ID only.
 const isQuick=()=>we()==='quick';
 const question=()=>(book.questions||[]).find(q=>q.ID===$('quickPick').value);
+const nonStreamQuick=()=>$('winProtocol').value==='responses'&&$('quickNonStream').checked;
+const quickProtocol=(proto,q)=>proto==='responses'?(q.NonStream?'Responses · 请求 JSON':'Responses · 请求流式'):'Chat Completions';
 const quickCount=()=>Number($('quickBox').querySelector('input[name=quickN]:checked')?.value);
 const matchName=k=>({contains:'包含关键词',exact:'完全一致',plain:'忽略标点、表情及空白',any:'任一关键词',regex:'正则表达式'})[k]||'未知';
 let editingQuestion=null,questionSignature='',savingQuestion=false;
@@ -243,6 +245,7 @@ $('quickDelete').onclick=()=>{
 function quickControls(n){
     const on=isQuick(),q=question();
     $('quickBox').hidden=!on;
+    $('quickTransport').hidden=$('winProtocol').value!=='responses';
     for(const id of ['winPingBox','winModeBox','winChanshuiTimes','winChanshuiKey'])$(id).hidden=on;
     for(const id of ['winAutoRead','winAutoVerify','winConcurrency','winPelican','winReadSec','winDrawing','winVerify','winWorkers'])$(id).closest('label').hidden=on;
     if(!on)return;
@@ -264,12 +267,12 @@ function quickOptions(Times){
     const q=question();
     return {Engine:'quick',API:'quick',Group:groupID(),Limit:quickCount(),
         Times:{Request:Times.Request,Normal:Times.Normal,...(wcpa()?{}:{Lease:Times.Lease})},
-        Quick:{ID:q?.ID,Revision:q?.Revision,Effort:$('quickEffort').value}};
+        Quick:{ID:q?.ID,Revision:q?.Revision,Effort:$('quickEffort').value,...(nonStreamQuick()?{NonStream:true}:{})}};
 }
 function quickConfirm(input,names){
     const o=input.Window,t=o.Times,q=question(),n=names.length;
     $('winScope').textContent=[ws().name+' · '+ws().root,wcpa()?'CPA 独立实例':$('winGroup').selectedOptions[0].text,
-        `${input.Model} · ${input.Protocol} · ${o.Quick.Effort} · 每账号 ${o.Limit} 次`,
+        `${input.Model} · ${quickProtocol(input.Protocol,o.Quick)} · ${o.Quick.Effort} · 每账号 ${o.Limit} 次`,
         `快速检测 · ${q.Name} · ${matchName(q.Mode)}`,`仅发送以下问题给本站\n${q.Prompt}`,
         `每次暂停同池其他 ${scan.Members.length-1} 个可用账号，所选目标如下`,...names].join('\n');
     $('winBudget').textContent=`共 ${n*o.Limit} 次独立付费请求，单次输出上限 2,048 Token（含推理）。每请求 ${t.Request} 秒，每账号最多 ${Math.min(wcpa()?8:30,t.Normal)} 分钟。`+
@@ -336,7 +339,7 @@ function renderPool(keep){
     const records=scan.Members||[],model=$('winModel').value.trim();$('winPool').hidden=false;
     $('winAccounts').innerHTML=records.map(m=>{
         const q=question();
-        const prev=[...(book.history||[])].reverse().find(r=>r.Binding==='window'&&(isQuick()?r.Quick&&r.Quick.Revision===q?.Revision&&r.Quick.Effort===$('quickEffort').value&&r.Quick.Group===groupID()&&r.Quick.Planned===quickCount():!r.Quick)&&r.Target===m.Mark&&r.Model===model&&r.Protocol===$('winProtocol').value);
+        const prev=[...(book.history||[])].reverse().find(r=>r.Binding==='window'&&(isQuick()?r.Quick&&r.Quick.Revision===q?.Revision&&r.Quick.Effort===$('quickEffort').value&&!!r.Quick.NonStream===nonStreamQuick()&&r.Quick.Group===groupID()&&r.Quick.Planned===quickCount():!r.Quick)&&r.Target===m.Mark&&r.Model===model&&r.Protocol===$('winProtocol').value);
         const state=prev?.Quick?quickState(prev):!prev||!prev.Requests?'未测':!verified(prev)?'渠道异常 / 待核验':prev.Audit?.Suspect||prev.Bank?.Candidate&&prev.Bank.Candidate!==model?'模型疑点':prev.Audit?`${prev.Audit.Score}/${prev.Audit.Max}`:'已测';
         return `<label class="probeTarget"><input type="checkbox" ${keep.includes(m.Mark)?'checked':''} value="${esc(m.Mark)}" data-new="${!!m.New}" data-untested="${state==='未测'}" data-issue="${!!prev?.Fault||state==='模型疑点'||!!prev?.Quick&&quickIssue(prev)}"> ${esc(m.Name)} · ${esc(m.Mark.slice(0,10))} · ${m.New?'新增 · ':''}${esc(state)}</label>`;
     }).join('')||'当前池无可用账号，请检查状态或切换分组';
@@ -434,7 +437,7 @@ $('winForm').oninput=e=>{
     if(['winSite','winEngine','winMode'].includes(id))$('winPelican').checked=false;
     dropReview();
     if(id==='winEngine'){stopEditing();if(isQuick()&&!$('winModel').value.trim())$('winModel').value='gpt-6.3-astra'}
-    if(['quickPick','quickEffort','winEngine'].includes(id)||e.target.name==='quickN'){
+    if(['quickPick','quickEffort','quickNonStream','winEngine'].includes(id)||e.target.name==='quickN'){
         $('quickDelete').textContent='删除';renderPool(wchecks());
     }
     if(id==='winPlain'&&wplain()&&$('winPlain').checked&&selectedBefore.length&&!scan&&!loading){
@@ -597,7 +600,7 @@ window.auditResponse=(ref,message,data)=>{
     }
 };
 function compareOptions(list){for(const kind of ['cpa','sub']){const input=$(kind==='cpa'?'winLeft':'winRight');const map=new Map();for(const r of list)if(r.Binding==='window'&&verified(r)&&r.Platform===kind)map.set(r.Account,labelFor(r.Account));input.replaceChildren(new Option(kind==='cpa'?'选择 CPA 账号':'选择 Sub2API 账号',''),...[...map].map(([k,v])=>new Option(v+' · '+k.slice(0,8),k)))}$('winPair').checked=false;$('winDiff').textContent=''}
-$('winCompare').oninput=()=>{const a=$('winLeft').value,b=$('winRight').value;if(!a||!b||!$('winPair').checked){$('winDiff').textContent='';return}const rows=[...(book.history||[])].reverse().filter(r=>r.Binding==='window'&&verified(r)),found=new Map();for(const x of rows.filter(r=>r.Account===a)){const sig=r=>JSON.stringify([r.Model,r.Protocol,r.FormatMode,r.Strategy,r.Build,r.Classifier,r.Engine,r.Quick?.Revision,r.Quick?.Effort,r.Quick?.Planned,r.Audit?.Profile,r.Audit?.Mode,r.Audit?.Sections,r.Bank?.Digest,r.Bank?.Version,r.Dimensions?.Engine,r.Bank?.Planned,r.Dimensions?.Full,r.Bank?.Supplement?.Version,r.Plan?.Parts?.map(v=>[v.Kind,v.Planned]),r.Plan?.Policy]);const y=rows.find(r=>r.Account===b&&sig(r)===sig(x));if(y&&!found.has(sig(x)))found.set(sig(x),`${x.Model} · ${x.Protocol} · ${x.Quick?x.Quick.Name+' · '+x.Quick.Effort:x.Audit?.Profile||'原生'}：CPA ${auditText(x)}（${date(x.At)}），Sub2API ${auditText(y)}（${date(y.At)}）`)}$('winDiff').textContent=[...found.values()].join('\n')||'无同模型、协议和强度的已核验记录。'};
+$('winCompare').oninput=()=>{const a=$('winLeft').value,b=$('winRight').value;if(!a||!b||!$('winPair').checked){$('winDiff').textContent='';return}const rows=[...(book.history||[])].reverse().filter(r=>r.Binding==='window'&&verified(r)),found=new Map();for(const x of rows.filter(r=>r.Account===a)){const sig=r=>JSON.stringify([r.Model,r.Protocol,r.FormatMode,r.Strategy,r.Build,r.Classifier,r.Engine,r.Quick?.Revision,r.Quick?.Effort,!!r.Quick?.NonStream,r.Quick?.Planned,r.Audit?.Profile,r.Audit?.Mode,r.Audit?.Sections,r.Bank?.Digest,r.Bank?.Version,r.Dimensions?.Engine,r.Bank?.Planned,r.Dimensions?.Full,r.Bank?.Supplement?.Version,r.Plan?.Parts?.map(v=>[v.Kind,v.Planned]),r.Plan?.Policy]);const y=rows.find(r=>r.Account===b&&sig(r)===sig(x));if(y&&!found.has(sig(x)))found.set(sig(x),`${x.Model} · ${x.Protocol} · ${x.Quick?x.Quick.Name+' · '+x.Quick.Effort+' · '+quickProtocol(x.Protocol,x.Quick):x.Audit?.Profile||'原生'}：CPA ${auditText(x)}（${date(x.At)}），Sub2API ${auditText(y)}（${date(y.At)}）`)}$('winDiff').textContent=[...found.values()].join('\n')||'无同模型、协议和强度的已核验记录。'};
 for(const id of ['winLeft','winRight'])$(id).oninput=()=>{$('winPair').checked=false};
 
 function timeline(list){
@@ -687,15 +690,29 @@ function quickLatest(list){
     const issues=batch.filter(quickIssue);
     const line=batch.map(r=>`<div class="quickRow"><strong>${esc(labelFor(r.Target))}</strong><small>均耗时 ${quickTime(r)}</small><b class="${quickTone(r)}">${quickState(r)}</b><button data-quick="details" data-ref="${esc(r.Quick.Ref)}">详情</button></div>`).join('');
     $('quickLatest').innerHTML=`<div class="uHead"><h3>最近快速检测 · ${esc(head.Quick.Name)}</h3><small>${date(head.At)}</small></div>
-        <p>${esc(head.Model)} · ${esc(head.Quick.Effort)} · 已记录 ${batch.length} 个账号，${batch.length-issues.length} 个全部命中，${issues.length} 个需复核</p>
+        <p>${esc(head.Model)} · ${quickProtocol(head.Protocol,head.Quick)} · ${esc(head.Quick.Effort)} · 已记录 ${batch.length} 个账号，${batch.length-issues.length} 个全部命中，${issues.length} 个需复核</p>
         ${line}${issues.length?`<div class="quickActions"><button data-quick="retry" data-ref="${esc(head.Quick.Ref)}">复测本批异常账号…</button><button data-quick="deepBatch" data-ref="${esc(head.Quick.Ref)}">转入 Chanshui 深度复核…</button></div>`:''}`;
+}
+function quickStreamInfo(r){
+    const q=r.Quick,parts=[];
+    if(q.Metadata)parts.push(`元数据 ${known(q.Metadata)} 条`);
+    if(q.RateLimits)parts.push(`额度通知 ${known(q.RateLimits)} 条`);
+    const notes=parts.length?`<p>已识别${parts.join('、')}，不参与答案匹配或计量。</p>`:'';
+    if(!r.Fault)return notes;
+    if(!r.Fault.includes('SSE_UNKNOWN_EVENT'))return notes+`<p class="attention">${esc(r.Fault)}</p>`;
+    const frames=(q.Quarantine||[]).map(f=>{
+        const label=f.Class==='response_extension'?'Responses 扩展':f.Class==='missing_name'?'无类型事件':'网关扩展';
+        return `${label} × ${known(f.Count)}（首次 #${known(f.First)}）`;
+    });
+    const tip=r.Protocol!=='responses'?'请检查网关的流式响应格式。':q.NonStream?'已请求 JSON，站点仍返回流式数据。请检查网关。':'若站点支持 JSON，可在复测时勾选「非流式兼容模式」。';
+    return notes+`<p class="attention">遇到无法核实的流式事件（SSE_UNKNOWN_EVENT），本轮未判定命中。<br>${frames.length?frames.join(' · ')+'<br>':''}${tip} 复测会重新发送付费请求。</p>`;
 }
 function quickEntry(r){
     const q=r.Quick;
     const trials=(q.Trials||[]).map((t,i)=>`<div class="quickTrial"><div><b>第 ${i+1} 次</b><small>${(t.MS/1000).toFixed(2)} s · ${t.Input?'输入 '+t.Input+' / 输出 '+t.Output:'用量未知'}</small><b class="${quickValid(r)?t.Hit?'quickPass':'attention':''}">${quickValid(r)?t.Hit?'命中':'未命中':'未计入'}</b></div>
         <pre hidden>${t.Saved?'读取中…':'无可用回复副本'}</pre></div>`).join('');
     return `<section class="quickItem" data-quick-ref="${esc(q.Ref)}"><b class="${quickTone(r)}">${quickState(r)}</b> · ${date(r.At)}
-        ${recoveryLine(r)}${r.Fault?`<p class="attention">${esc(r.Fault)}</p>`:''}
+        ${recoveryLine(r)}${quickStreamInfo(r)}
         <p>请求 ${r.Requests}/${q.Planned} · 计量 ${r.Metered}/${r.Requests} · 已报输入 ${r.Input} / 输出 ${r.Output} Token · 平均 ${quickTime(r)}</p>
         ${r.NativeCheck?nativeCheck(r):'<p>站点费用未知，请以账单为准。</p>'}
         ${trials}
@@ -705,7 +722,7 @@ function quickEntry(r){
 function quickHistory(key,rows){
     const r=rows[0],q=r.Quick;
     const trend=rows.slice(0,12).reverse().map(x=>`<b title="${date(x.At)}" class="${quickTone(x)}">${quickValid(x)?x.Quick.Hits+'/'+x.Quick.Planned:'—'}</b>`).join('');
-    return `<details data-key="${esc(key)}"><summary><b>快速检测 · ${esc(q.Name)} · ${esc(labelFor(r.Target))}</b>　${esc(r.Model)} · ${esc(r.Protocol)} · ${esc(q.Effort)} · ${rows.length} 轮
+    return `<details data-key="${esc(key)}"><summary><b>快速检测 · ${esc(q.Name)} · ${esc(labelFor(r.Target))}</b>　${esc(r.Model)} · ${quickProtocol(r.Protocol,q)} · ${esc(q.Effort)} · ${rows.length} 轮
         <span class="${quickTone(r)}">${quickState(r)} · ${date(r.At)}</span></summary>
         <p>${matchName(q.Mode)} · 同题同配置，按时间从早到晚 · “—” 表示未核实</p>
         <div class="quickTrend">${trend}</div>${rows.map(quickEntry).join('')}</details>`;
@@ -736,7 +753,7 @@ function prepareRepeat(r,mode){
     $('winEngine').value=deep?'local':'quick';$('winMode').value=deep?'deep':'fast';
     $('winModel').value=r.Model;$('winProtocol').value=r.Protocol;
     $('winPelican').checked=$('winAutoVerify').checked=$('winAutoRead').checked=false;
-    if(!deep){$('quickPick').value=q.ID;$('quickEffort').value=q.Effort;count.checked=true}
+    if(!deep){$('quickPick').value=q.ID;$('quickEffort').value=q.Effort;$('quickNonStream').checked=!!q.NonStream;count.checked=true}
     if(!wcpa())$('winGroup').replaceChildren(new Option('待核对原分组',String(q.Group)));
     selectedBefore=targets.map(x=>x.Target);priorGroup=q.Group;
     $('winForm').scrollIntoView({block:'start'});

@@ -27,6 +27,7 @@ type quickQuestion struct {
 }
 type quickOptions struct {
 	ID, Revision, Effort string
+	NonStream            bool `json:",omitempty"`
 }
 type quickTrial struct {
 	MS            int64
@@ -39,6 +40,8 @@ type quickReport struct {
 	Group                  int64
 	Planned, Hits          int
 	Trials                 []quickTrial
+	Metadata, RateLimits   int             `json:",omitempty"`
+	Quarantine             []isolatedFrame `json:",omitempty"`
 	replies                []string
 }
 type quickBook struct {
@@ -250,6 +253,9 @@ func runQuick(relay *auditRelay, in probeInput, r *modelReport, progress func(st
 	}
 	plan := r.Quick
 	p := probeInput{Endpoint: relay.base, Secret: relay.capability, Protocol: in.Protocol, Model: in.Model, quickEffort: plan.Effort}
+	if plan.NonStream {
+		p.Format = "json"
+	}
 	client := inferenceClient(relay.ctx, true)
 	defer client.CloseIdleConnections()
 	for i := 1; i <= plan.Planned; i++ {

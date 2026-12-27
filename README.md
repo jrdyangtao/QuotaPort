@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/QuotaPort.png" width="112" alt="QuotaPort 灯塔图标"></p>
 
-# QuotaPort 2.1.0
+# QuotaPort 2.1.1
 
 在 Mac 菜单栏查看 Sub2API 和 CLIProxyAPI（CPA）的账号额度、重置时间与提醒，统计本机 Codex 和 Claude Code 用量。可追踪 Codex 会话参数变化，并在维护窗口内做[叮咚鸡快速检测](docs/model-monitor.md#叮咚鸡快速检测)、自定义题目测试及 Chanshui 复核。
 

@@ -314,6 +314,84 @@ func (d *responseStreamMeta) isolate(name string) {
 	d.Quarantine = append(d.Quarantine, isolatedFrame{class, d.ordinal, d.ordinal, 1})
 }
 
+// Sub2API and CPA may forward these Responses side channels. Keep the
+// allowlist exact: an arbitrary extension is still quarantined.
+func responseNotice(kind string) string {
+	switch kind {
+	case "response.metadata", "codex.response.metadata":
+		return "metadata"
+	case "codex.rate_limits":
+		return "rate_limits"
+	}
+	return ""
+}
+
+// No part of a notice is a source of answer text, errors or billing. The
+// ordinary decoder still checks response_id and sequence_number. uniqueJSON
+// has already bounded nesting and rejected duplicate keys.
+func validNotice(class string, payload []byte) bool {
+	var fields map[string]any
+	if json.Unmarshal(payload, &fields) != nil {
+		return false
+	}
+	for key, value := range fields {
+		switch key {
+		case "type", "response_id", "sequence_number":
+			if value == nil {
+				return false
+			}
+		case "metadata", "headers", "safety_buffering":
+			if _, ok := value.(map[string]any); class != "metadata" || !ok && value != nil {
+				return false
+			}
+		case "rate_limits", "credits", "code_review_rate_limits":
+			if _, ok := value.(map[string]any); class != "rate_limits" || !ok && value != nil {
+				return false
+			}
+		case "additional_rate_limits":
+			if class != "rate_limits" {
+				return false
+			}
+			switch value.(type) {
+			case nil, map[string]any, []any:
+			default:
+				return false
+			}
+		case "metered_limit_name", "limit_name", "plan_type", "rate_limit_reached_type":
+			if _, ok := value.(string); class != "rate_limits" || !ok && value != nil {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return !noticeConflict(fields)
+}
+
+func noticeConflict(v any) bool {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			switch strings.ToLower(k) {
+			case "response", "choices", "message", "content", "item", "part", "text", "output_text", "output", "delta",
+				"refusal", "arguments", "tool_calls", "function_call", "error", "status", "incomplete", "incomplete_details",
+				"usage", "input_tokens", "output_tokens", "total_tokens":
+				return true
+			}
+			if noticeConflict(val) {
+				return true
+			}
+		}
+	case []any:
+		for _, val := range x {
+			if noticeConflict(val) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Inspect only the discriminator before typed decoding: extension schemas may
 // use fields such as delta or item differently. Never merge their IDs, text,
 // sequence values or usage into the trusted assembly.
@@ -336,6 +414,13 @@ func (d *responseStreamMeta) extension(name string, payload []byte, chat bool) (
 	}
 	if name != "" && name != "message" && h.Type != "" && name != h.Type {
 		return true, d.bad("SSE_EVENT_NAME")
+	}
+	if class := responseNotice(kind); !chat && class != "" {
+		if !validNotice(class, payload) {
+			d.isolate(kind)
+			return true, nil
+		}
+		return false, nil
 	}
 	if heartbeat(kind) {
 		// Only an inert heartbeat can be ignored. A heart-beat label cannot

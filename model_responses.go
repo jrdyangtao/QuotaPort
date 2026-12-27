@@ -352,7 +352,8 @@ func (a *responseAssembly) consume(name string, payload []byte) error {
 		return d.bad("SSE_EVENT_NAME")
 	}
 	e.Type = first(e.Type, name)
-	if a.terminal && !heartbeat(e.Type) {
+	notice := responseNotice(e.Type)
+	if a.terminal && !heartbeat(e.Type) && notice == "" {
 		return d.bad("SSE_TRAILING")
 	}
 	// A known side event is never a second source of output or billing.
@@ -445,6 +446,10 @@ func (a *responseAssembly) consume(name string, payload []byte) error {
 	}
 	if heartbeat(e.Type) {
 		d.event("heartbeat")
+		return nil
+	}
+	if notice != "" {
+		d.event(notice)
 		return nil
 	}
 	a.stage = 4

@@ -114,7 +114,7 @@ func (b *modelBook) validateWindow(p probeInput, w windowConn) error {
 		}
 	}
 	if o.Engine == quickEngine {
-		if o.validateQuick() != nil || p.Builtin || p.quickRule.ID != o.Quick.ID || p.quickRule.version() != o.Quick.Revision || b.sensitiveQuestion(p.quickRule, p.Secret, o.UserToken) {
+		if o.validateQuick() != nil || o.Quick.NonStream && p.Protocol != responsesProtocol || p.Builtin || p.quickRule.ID != o.Quick.ID || p.quickRule.version() != o.Quick.Revision || b.sensitiveQuestion(p.quickRule, p.Secret, o.UserToken) {
 			return errQuick
 		}
 	}

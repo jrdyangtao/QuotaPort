@@ -43,6 +43,7 @@ type auditRelay struct {
 	fault                          error
 	requests                       int
 	nativeCaps                     map[int]int
+	quick                          bool
 	ids                            []string
 	seen                           *receiptWindow
 }
@@ -64,6 +65,7 @@ func newRelay(ctx context.Context, p *recoveryPlan, in probeInput, secret string
 	if (in.Window.Engine == "local" || in.Window.Engine == quickEngine) && in.Window.API != "" {
 		r.check = in.check
 	}
+	r.quick = in.Window.Engine == quickEngine
 	if in.Window.API == "web" && in.Window.Concurrency >= 1 && in.Window.Concurrency <= 32 {
 		r.slots = make(chan struct{}, in.Window.Concurrency)
 	}
@@ -267,7 +269,7 @@ func (r *auditRelay) ServeHTTP(out http.ResponseWriter, req *http.Request) {
 	}
 	h.Header.Set("Authorization", "Bearer "+r.secret)
 	h.Header.Set("Content-Type", "application/json")
-	if r.nativeCaps != nil || fields.flag("stream") {
+	if r.nativeCaps != nil || r.quick || fields.flag("stream") {
 		h.Header.Set("Accept", acceptFormat(fields.flag("stream")))
 	}
 	client := inferenceClient(ctx, false)
