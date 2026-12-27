@@ -136,6 +136,7 @@
      <div class="winLine"><span>每账号独立请求次数</span><div class="quickTimes" role="group" aria-label="每账号检测次数">
       <label><input type="radio" name="quickN" value="1">1 次</label><label><input type="radio" name="quickN" value="3" checked>3 次</label><label><input type="radio" name="quickN" value="5">5 次</label><label><input type="radio" name="quickN" value="10">10 次</label>
      </div></div>
+     <div class="winLine" id="quickTransport"><label><input type="checkbox" id="quickNonStream"> 非流式兼容模式</label><span>遇到流式事件错误时，可改为请求 JSON。不会自动重试。</span></div>
      <div class="quickExample"><div><small>发送问题</small><strong id="quickPrompt"></strong></div><div><small id="quickRule"></small><strong id="quickAnswer"></strong></div></div>
      <div class="winLine"><button id="quickAdd">＋ 添加测试题</button><button id="quickEdit">编辑</button><button id="quickDelete" class="danger">删除</button></div>
      <section id="quickEditor" hidden>

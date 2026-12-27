@@ -178,7 +178,7 @@ func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, pro
 		} else {
 			data["reasoning_effort"] = p.quickEffort
 		}
-		data["stream"] = responses
+		data["stream"] = responses && p.Format != "json"
 	}
 	if s := r.step(); s != nil && p.Builtin {
 		s.InputShape = "messages[user]"
@@ -290,7 +290,14 @@ func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, pro
 		}
 		p.trace.parsedTerminal("SSE 解码", offset)
 	}}
-	defer func() { meta.apply(step) }()
+	defer func() {
+		meta.apply(step)
+		if q := r.Quick; kind == quickEngine && q != nil {
+			q.Metadata += meta.Events["metadata"]
+			q.RateLimits += meta.Events["rate_limits"]
+			q.Quarantine = meta.Quarantine
+		}
+	}()
 	// Only the managed Codex endpoint wraps its stream in JSON. The actual
 	// response to this one POST may differ from the requested format.
 	live := responses && !p.Codex && labelled && kind != "art"

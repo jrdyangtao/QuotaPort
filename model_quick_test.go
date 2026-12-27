@@ -148,7 +148,7 @@ func TestQuickRulesAndVault(t *testing.T) {
 		t.Fatalf("%+v", b.quick)
 	}
 	q = b.quick.items[1]
-	opt := windowOptions{API: quickEngine, Engine: quickEngine, Limit: 1, Quick: &quickOptions{q.ID, q.Revision, "medium"}}
+	opt := windowOptions{API: quickEngine, Engine: quickEngine, Limit: 1, Quick: &quickOptions{ID: q.ID, Revision: q.Revision, Effort: "medium"}}
 	if _, e := b.resolveQuick(opt); e != nil {
 		t.Fatal(e)
 	}

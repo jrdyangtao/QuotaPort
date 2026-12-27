@@ -69,6 +69,16 @@ with sync_playwright() as pw:
     update()
     p.click('#winFilters [data-win=all]')
     p.fill('#winSecret', 'test-only-key')
+    assert p.is_visible('#quickNonStream') and not p.is_checked('#quickNonStream')
+    p.check('#quickNonStream')
+    p.click('#winRun')
+    assert '请求 JSON' in p.inner_text('#winScope')
+    p.click('#winBack')
+    p.click('#winAdvanced > summary')
+    p.select_option('#winProtocol', 'chat')
+    assert p.is_hidden('#quickNonStream')
+    p.select_option('#winProtocol', 'responses')
+    p.uncheck('#quickNonStream')
     assert '共 6 次' in p.inner_text('#quickEstimate')
     for count in (1, 5, 10, 3):
         p.check(f'.quickTimes [value="{count}"]')
@@ -94,9 +104,11 @@ with sync_playwright() as pw:
              Quick=dict(payload['Window']['Quick'], Name='叮咚鸡', Mode='contains', Group=0, Batch='b', Ref=target,
                         Planned=3, Hits=i+2, Trials=[dict(Hit=j<i+2, MS=1700, Input=7, Output=4, Saved=True) for j in range(3)]))
         for i, target in enumerate(('west1', 'west2'))]
+    state['history'][0]['Quick'].update(Metadata=2, RateLimits=1)
     update()
     assert '1 个需复核' in p.inner_text('#quickLatest')
     p.click('#quickLatest [data-quick=details][data-ref=west1]')
+    assert '元数据 2 条、额度通知 1 条' in p.inner_text('#probeHistory')
     p.click('#probeHistory [data-quick=read]:visible')
     assert last()['action'] == 'quickRead'
     p.evaluate("quickAnswers('west1',['<img src=x>','大狗叫！','其他'])")
@@ -116,6 +128,29 @@ with sync_playwright() as pw:
     state['history'][1]['RecoveryFault'] = '待恢复'
     update()
     assert '恢复异常' in p.inner_text('#quickLatest') and '100%' not in p.inner_text('#quickLatest')
+    broken = state['history'][0]
+    broken.update(Fault='流式响应未通过验证（SSE_UNKNOWN_EVENT）', Account='')
+    broken['Quick'].update(Trials=[], Hits=0, Quarantine=[dict(Class='response_extension', First=4, Count=1)])
+    update()
+    p.click('#quickLatest [data-quick=details][data-ref=west1]')
+    assert '非流式兼容模式' in p.inner_text('#probeHistory') and '首次 #4' in p.inner_text('#probeHistory')
+    p.click('#probeHistory [data-quick=repeat]:visible')
+    preview()
+    assert not p.is_checked('#quickNonStream')
+    p.check('#quickNonStream')
+    p.fill('#winSecret', 'test-only-key')
+    p.click('#winRun')
+    p.check('#winTerms')
+    p.click('#winSubmit')
+    assert last()['probe']['Window']['Quick']['NonStream'] is True
+    assert p.evaluate("events.filter(e=>e.action==='windowStart').length===2")
+    broken['Quick']['NonStream'] = True
+    update()
+    p.click('#quickLatest [data-quick=details][data-ref=west1]')
+    assert '站点仍返回流式数据' in p.inner_text('#probeHistory')
+    p.click('#probeHistory [data-quick=repeat]:visible')
+    preview()
+    assert p.is_checked('#quickNonStream') and not p.is_checked('#winTerms')
     assert p.evaluate("$('usagePage').scrollWidth <= innerWidth")
     assert not errors, errors
     browser.close()
