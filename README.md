@@ -2,31 +2,32 @@
 
 <p align="center"><img src="docs/QuotaPort.png" width="112" alt="QuotaPort 灯塔图标"></p>
 
-# QuotaPort 2.0.1
+# QuotaPort 2.1.0
 
-在 Mac 菜单栏查看 Sub2API 和 CLIProxyAPI（CPA）的账号额度、重置时间与提醒，统计本机 Codex 和 Claude Code 用量。新版本还能追踪 Codex 会话参数变化，并在获授权的维护窗口内逐账号检测模型。
+在 Mac 菜单栏查看 Sub2API 和 CLIProxyAPI（CPA）的账号额度、重置时间与提醒，统计本机 Codex 和 Claude Code 用量。可追踪 Codex 会话参数变化，并在维护窗口内做[叮咚鸡快速检测](docs/model-monitor.md#叮咚鸡快速检测)、自定义题目测试及 Chanshui 复核。
 
-**[下载 2.0.1 安装包](https://github.com/jrdyangtao/QuotaPort/releases/download/v2.0.1/QuotaPort-arm64.pkg)** · [校验文件](https://github.com/jrdyangtao/QuotaPort/releases/download/v2.0.1/SHA256SUMS) · [相对 1.1.0 的更新](CHANGELOG.md) · [检测手册](docs/model-monitor.md) · [反馈问题](https://github.com/jrdyangtao/QuotaPort/issues)
+**[下载最新正式版安装包](https://github.com/jrdyangtao/QuotaPort/releases/latest/download/QuotaPort-arm64.pkg)** · [校验文件](https://github.com/jrdyangtao/QuotaPort/releases/latest/download/SHA256SUMS) · [版本变化](CHANGELOG.md) · [检测手册](docs/model-monitor.md) · [反馈问题](https://github.com/jrdyangtao/QuotaPort/issues)
 
 仅支持 **Apple Silicon，macOS 13 或更高版本**。应用采用 ad-hoc 临时签名，PKG 没有 Apple Developer ID Installer 签名，未经 Apple 公证。Sparkle 的更新签名不等于 Apple 公证。
 
 ## 安装、升级与回退
 
-- **首次安装**：从[同一版本页面](https://github.com/jrdyangtao/QuotaPort/releases/tag/v2.0.1)下载 PKG 和 `SHA256SUMS`。在下载目录运行下列命令，只有结果为 `OK` 且来源可信时才打开安装包。若 macOS 拦截，可在「系统设置 → 隐私与安全性」确认本次打开；不要关闭系统全局安全检查。安装后从「应用程序」启动，在菜单栏找 Q 图标。
+- **首次安装**：从[同一版本页面](https://github.com/jrdyangtao/QuotaPort/releases/latest)下载 PKG 和 `SHA256SUMS`。在下载目录运行下列命令，只有结果为 `OK` 且来源可信时才打开安装包。若 macOS 拦截，可在「系统设置 → 隐私与安全性」确认本次打开；不要关闭系统全局安全检查。安装后从「应用程序」启动，在菜单栏找 Q 图标。
 
   ```sh
   cd ~/Downloads
   grep '  QuotaPort-arm64.pkg$' SHA256SUMS | shasum -a 256 -c -
   ```
 
-- **从 1.1.0 升级**：先等写操作结束并退出，妥善备份正在使用的应用数据目录。重新打开后在「设置 → 关于与更新」检查并确认，或退出后安装 PKG。DMG 供应用内更新使用。沿用原应用标识与更新公钥。已有 `~/Library/Application Support/QuotaPort` 时优先使用；没有它时沿用已有的 `QuotaLens` 目录，不要手动合并。首次可能重新索引本机日志；旧 HTTP 站点需重新核对地址并明确确认风险，未确认不会自动使用保存的密钥。
-- **回退**：先确保全部临时授权已撤销、调度已恢复，并确认没有在跑的任务；存在待恢复项时留在新版处理。备份当前数据后退出，取回并校验 [1.1.0 的 PKG](https://github.com/jrdyangtao/QuotaPort/releases/tag/v1.1.0)，必要时先将新版应用移出「应用程序」再安装。旧版不能处理新的恢复记录和报告；如有配置不兼容，退出后恢复升级前的完整备份，不要混用两个版本。回退不会撤回远端请求或费用。
+- **从旧版升级**：先等写操作结束并退出，妥善备份正在使用的应用数据目录。重新打开后在「设置 → 关于与更新」检查并确认，或退出后安装 PKG。DMG 供应用内更新使用。沿用原应用标识与更新公钥。继续使用原有数据目录，请勿手动合并。首次可能重新索引本机日志；旧 HTTP 站点需重新核对地址并明确确认风险，未确认不会自动使用保存的密钥。
+- **回退**：先确保全部临时授权已撤销、调度已恢复，并确认没有在跑的任务；存在待恢复项时留在新版处理。备份当前数据后退出，取回并校验 [2.0.1 的 PKG](https://github.com/jrdyangtao/QuotaPort/releases/tag/v2.0.1)，必要时先将新版应用移出「应用程序」再安装。旧版不能处理新的恢复记录和报告；如有配置不兼容，退出后恢复升级前的完整备份，不要混用两个版本。回退不会撤回远端请求或费用。
 
 ## 先选对检测方式
 
 | 目的 | 怎么做 | 是否产生推理请求 |
 | --- | --- | --- |
 | 查看本机参数变化 | 「模型检测 → 会话参数监测」，按需在「用量设置」添加 Codex Home | 否。只读本机日志，不是上游模型身份证明 |
+| 叮咚鸡或自定义题目 | 逐账号检测选择「叮咚鸡快速检测」，默认每账号 3 次、High，命中不证明模型身份 | 是。本机直连本站，回复在本机加密保存。请先停流并核对费用 |
 | 用自己部署的服务测试 | 逐账号检测选择本地 Chanshui，默认 `http://127.0.0.1:61001`；另行部署可信服务，关闭外部代理池 | 是。服务在同机，**网关仍会向上游推理并可能收费**，不会自动转向官网 |
 | 委托第三方检测 | 选择 Chanshui 官网（默认选项，不自动提交），只适用于获准外发的公网 HTTPS 网关 | 是。第三方收到网关地址、模型、限时授权和测试内容，报告或作品可能公开。不要用于保密环境 |
 
@@ -79,7 +80,7 @@
 | 统计范围 | 选择全部、仅启用或仅调度中。共用同一数据库的镜像站点可以手动关联去重 |
 | 提醒 | 提示受 5h 限制可能用不完的周额度，以及有效期不足 7 天的重置卡。周额度提醒取决于消耗比例和重置时间，属于估算 |
 | Token 用量 | 查看小时、周、月和历史统计、项目明细、运行中的会话及 Orca 名称。鼠标悬停图表查看数值。价格按内置费率估算 |
-| [模型检测](docs/model-monitor.md) | 会话监测只读本机。逐账号新检测仅可选择 Chanshui 官网（默认选项，不自动外发）或同机回环服务，不需导入库。Web 预设可设单任务并发 1–32，默认 1，绘图默认关闭；自定义 v1 不提供并发设置。高级设置可配置分层时限；Sub2API 临时 Key 默认 10 分钟，延长须单独确认且不续签。撤权恢复后可只读续取原报告、本人作品和断点核费。官网传输和绘图均需单独确认，CPA 官网仅允许同源保护组件支持的板块。 |
+| [模型检测](docs/model-monitor.md) | 会话监测只读本机。逐账号检测可选本机直连快速检测、Chanshui 官网（默认选项，不自动外发）或同机回环服务，不需导入库。Web 预设可设单任务并发 1–32，默认 1，绘图默认关闭；自定义 v1 不提供并发设置。高级设置可配置分层时限；Sub2API 临时 Key 默认 10 分钟，延长须单独确认且不续签。撤权恢复后可只读续取原报告、本人作品和断点核费。官网传输和绘图均需单独确认，CPA 官网仅允许同源保护组件支持的板块。 |
 | 远程管理 | 可在账号详情单次授权 Sub2API 启停，也可按站点授权启停、调度或手动使用重置卡。操作前检查目标账号及站点，结果不明确时先刷新核实 |
 
 ### 添加站点

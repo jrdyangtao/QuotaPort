@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -112,7 +113,12 @@ func (b *modelBook) validateWindow(p probeInput, w windowConn) error {
 			return e
 		}
 	}
-	if o.Engine != "local" && o.Engine != "public" && o.Engine != "native" || o.Embedded != (embeddedOptions{}) {
+	if o.Engine == quickEngine {
+		if o.validateQuick() != nil || p.Builtin || p.quickRule.ID != o.Quick.ID || p.quickRule.version() != o.Quick.Revision || b.sensitiveQuestion(p.quickRule, p.Secret, o.UserToken) {
+			return errQuick
+		}
+	}
+	if o.Engine != "local" && o.Engine != "public" && o.Engine != quickEngine && o.Engine != "native" || o.Embedded != (embeddedOptions{}) {
 		return errAuditMode
 	}
 	if o.Engine == "public" && (!o.Transfer || o.Address != officialAudit || !strings.HasPrefix(w.Site.Root, "https://")) {
@@ -179,6 +185,13 @@ func (b *modelBook) startWindow(action string, p probeInput) {
 	var bound windowConn
 	if action == "windowStart" {
 		var err error
+		if p.Window.Engine == quickEngine {
+			p.quickRule, err = b.resolveQuick(p.Window)
+			if err != nil {
+				b.message = err.Error()
+				return
+			}
+		}
 		bound, err = b.windowConn(p)
 		if err != nil || b.blocked || store.pending() || !b.bindBrowse(&p, bound) {
 			b.message = "请先恢复待处理项并重新读取调度池（5 分钟内确认）"
@@ -275,6 +288,9 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 	if !in.Window.Times.valid() {
 		return errAuditLimits
 	}
+	if in.Window.Engine == quickEngine {
+		in.batchID = identity(rand.Text())
+	}
 	in.clocks.Batch = time.Now().Add(in.Window.batchTime(len(in.Accounts), w.cpa()))
 	if !w.cpa() {
 		w.isolation = time.Duration(in.Window.Times.defaults().Lease) * time.Minute
@@ -300,7 +316,7 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			return e
 		}
 	}
-	if in.Window.Engine != "native" {
+	if in.Window.Engine != "native" && in.Window.Engine != quickEngine {
 		if e = auditPing(ctx, in.Window); e != nil {
 			return e
 		}
@@ -311,10 +327,10 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 		if !in.sessionUntil.IsZero() && time.Until(in.sessionUntil) < 3*time.Minute+reserve(min(18, in.Window.Limit))+20*time.Second {
 			return errSessionTime
 		}
-		if in.Window.Engine == "native" {
+		if in.Window.Engine == "native" || in.Window.Engine == quickEngine {
 			in.pulse = probePulse{Site: in.Site, Target: mark, Model: in.Model, Protocol: in.Protocol, Number: i + 1, Count: len(in.Accounts), Total: in.Window.Limit}
 			in.publish = b.publishPulse
-			if end, ok := ctx.Deadline(); ok && time.Until(end) < reserve(in.Window.Limit)+20*time.Second {
+			if end, ok := ctx.Deadline(); in.Window.Engine == "native" && ok && time.Until(end) < reserve(in.Window.Limit)+20*time.Second {
 				return errBudget
 			}
 		}
@@ -330,7 +346,7 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			default:
 			}
 		}
-		if in.Window.Engine != "native" {
+		if in.Window.Engine != "native" && in.Window.Engine != quickEngine {
 			base, e := auditBase(in.Window)
 			if e != nil {
 				return e
@@ -514,6 +530,9 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 	w := p.Conn
 	o := in.Window
 	r = modelReport{SiteScope: siteScope(w.Site), Model: in.Model, Protocol: in.Protocol, At: time.Now().UnixMilli(), Binding: "window", Target: p.Target, Engine: o.Engine, Platform: platform(w.Site.Platform)}
+	if o.Engine == quickEngine {
+		in.startQuick(&r)
+	}
 	defer func() {
 		if err != nil && ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || err.Error() == "已取消") {
 			err = stopped(ctx)
@@ -565,10 +584,12 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 	if err = p.isolate(ctx, store); err != nil {
 		return
 	}
-	r.Channel = identity("window", p.Target, w.Group, in.Model, in.Protocol, o.Engine, o.Preset, o.Sections, o.API, o.Concurrency, o.Pelican)
+	if r.Channel == "" {
+		r.Channel = identity("window", p.Target, w.Group, in.Model, in.Protocol, o.Engine, o.Preset, o.Sections, o.API, o.Concurrency, o.Pelican)
+	}
 	var ids []string
 	defer func() {
-		if err != nil && !w.cpa() && o.API != "" && p.Key != nil && p.Key.Created && *proof == nil {
+		if err != nil && !w.cpa() && o.Engine != quickEngine && o.API != "" && p.Key != nil && p.Key.Created && *proof == nil {
 			q := &auditBinding{Origin: auditOrigin(w), KeyID: p.Key.ID, Group: w.Group, Account: p.Before[p.Target].ID, Until: time.Now().Add(15 * time.Second).Unix(), Expected: 100}
 			if o.Engine == "local" {
 				if len(ids) == 0 || len(ids) != r.Requests {
@@ -608,7 +629,7 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 		}
 		err = auditRun(ctx, store, in, root, secret, &r, progress)
 	} else {
-		if o.Engine == "local" && o.API != "" {
+		if (o.Engine == "local" || o.Engine == quickEngine) && o.API != "" {
 			in.check = func() error {
 				current, e := b.windowConn(in)
 				if e != nil || current.Admin != w.Admin || auditOrigin(current) != auditOrigin(w) {
@@ -621,7 +642,9 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 		if e != nil {
 			return r, e
 		}
-		if o.Engine == "native" {
+		if o.Engine == quickEngine {
+			err = runQuick(relay, in, &r, progress)
+		} else if o.Engine == "native" {
 			q := probeInput{clocks: in.clocks, budgeted: true, relay: relay, Strategy: in.Strategy, Format: in.Format, pulse: in.pulse, publish: in.publish, Native: in.Native, library: in.library, styles: in.styles, Protocol: in.Protocol, Model: in.Model, Secret: relay.capability, Endpoint: relay.base, PlainHTTP: true, Builtin: true, Confirm: true}
 			q.check = func() error {
 				current, e := b.windowConn(in)
@@ -642,7 +665,7 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 		relay.close()
 		ids = relay.ids
 		r.Requests = relay.requests
-		if o.Engine == "native" && !w.cpa() {
+		if (o.Engine == "native" || o.Engine == quickEngine) && !w.cpa() {
 			r.Target = p.Target
 			r.Binding = "window"
 			r.Engine = o.Engine
@@ -668,7 +691,7 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 	if err != nil {
 		return
 	}
-	if r.Requests == 0 || r.Requests > o.Limit {
+	if r.Requests == 0 || r.Requests > o.Limit || o.Engine == quickEngine && (r.Requests != o.Limit || len(r.Quick.Trials) != r.Requests) {
 		return r, errReceipt
 	}
 	if p.Guard != nil {
@@ -681,7 +704,7 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 	if err = p.exclusive(ctx, true); err != nil {
 		return
 	}
-	if !w.cpa() && o.Engine == "native" {
+	if !w.cpa() && (o.Engine == "native" || o.Engine == quickEngine) {
 		if r.proof == nil {
 			return r, errReceipt
 		}

@@ -30,6 +30,7 @@ type probeEvent struct {
 	enroll    bool
 }
 type modelBook struct {
+	quick                quickBook
 	pulse                atomic.Pointer[probePulse]
 	nextPrune            int64
 	libraryMessage, area string
@@ -55,6 +56,7 @@ func openModelBook(dir string) *modelBook {
 }
 func openHistoryBook(dir string) *modelBook {
 	b := &modelBook{path: filepath.Join(dir, "ModelChecks", "history.json"), events: make(chan probeEvent, 16)}
+	b.loadQuick()
 	defer func() {
 		if !b.blocked {
 			b.pruneNative()
@@ -95,6 +97,8 @@ func (b *modelBook) persist() bool {
 func (b *modelBook) handle(action string, p probeInput) {
 
 	switch action {
+	case "quickSave", "quickDelete":
+		b.changeQuick(action, p)
 
 	case "bankUpdate", "bankRollback", "bankImport", "bankRemove":
 		b.manageLibrary(action, p)
@@ -127,6 +131,7 @@ func (b *modelBook) handle(action string, p probeInput) {
 			b.message = "已清除检测历史和基线"
 			if b.persist() {
 				for _, r := range prior {
+					b.dropReplies(r.Quick)
 					if b.deleteArt(r.Art) != nil {
 						b.message = "历史已清除，部分作品清理失败"
 					}
@@ -250,10 +255,12 @@ func (b *modelBook) receive(e probeEvent) bool {
 		b.history = b.history[1:]
 	}
 	b.saveArt(&r)
+	b.storeReplies(r.Quick)
 	b.history = append(b.history, r)
 	if b.persist() {
 		b.finalizeAudit(r)
 		b.removeReport(drop)
+		b.dropReplies(drop.Quick)
 		if v := drop.NativeCheck; v != nil && v.Ref != "" {
 			b.forgetNative(v.Ref)
 		}
@@ -279,7 +286,7 @@ func (b *modelBook) script() string {
 	if b.cancel == nil && pending {
 		outstanding = store.outstanding()
 	}
-	raw, _ := json.Marshal(Fields{"browse": b.browser.result, "preview": b.preview, "pending": pending, "outstanding": outstanding, "number": b.number, "count": b.count, "area": b.area, "history": b.history, "step": b.step, "total": b.total, "busy": b.cancel != nil, "message": b.message, "blocked": b.blocked})
+	raw, _ := json.Marshal(Fields{"questions": b.quick.items, "quickNote": b.quick.note, "quickSelected": b.quick.selected, "quickBlocked": b.quick.blocked, "quickSites": b.quickSites(), "browse": b.browser.result, "preview": b.preview, "pending": pending, "outstanding": outstanding, "number": b.number, "count": b.count, "area": b.area, "history": b.history, "step": b.step, "total": b.total, "busy": b.cancel != nil, "message": b.message, "blocked": b.blocked})
 	return "window.receiveProbes?.(" + string(raw) + ")"
 }
 func (b *modelBook) issues(now time.Time) int {

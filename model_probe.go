@@ -16,6 +16,9 @@ import (
 // Only explicit login actions carry transient credentials. Account tests accept
 // opaque row selectors, never a management key or provider ID.
 type probeInput struct {
+	Question                            *quickQuestion
+	quickRule                           quickQuestion
+	batchID, quickEffort                string
 	clocks                              probeClocks
 	budgeted                            bool
 	relay                               *auditRelay
@@ -167,6 +170,15 @@ func probeCall(ctx context.Context, client *http.Client, p probeInput, kind, pro
 		} else {
 			data["max_completion_tokens"] = maxOutput
 		}
+	}
+	if kind == quickEngine {
+		if responses {
+			data["input"] = []Fields{{"role": "user", "content": []Fields{{"type": "input_text", "text": prompt}}}}
+			data["reasoning"] = Fields{"effort": p.quickEffort}
+		} else {
+			data["reasoning_effort"] = p.quickEffort
+		}
+		data["stream"] = responses
 	}
 	if s := r.step(); s != nil && p.Builtin {
 		s.InputShape = "messages[user]"
