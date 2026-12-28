@@ -326,7 +326,7 @@ func (r *modelReport) gradeNative() {
 	blocked := !r.coherent() || binding && (r.Fault != "" || r.Bank.Valid != r.Bank.Planned || r.Metered != r.Requests || r.Incomplete || n.PlannedRequests > 0 && n.PlannedRequests != r.Requests)
 	if binding && nativeScorer(n.Engine) {
 		if r.Binding == "window" {
-			restored := r.Platform == cpaPlatform && r.Recovery == "已关闭本机转发并恢复" || r.Platform == subPlatform && r.Recovery == "已撤权并恢复" && r.NativeCheck != nil && r.NativeCheck.Attempted && r.CostReports == r.Requests
+			restored := r.Platform == cpaPlatform && r.Recovery == "已关闭本机转发并恢复" || r.Platform == subPlatform && r.subRestored() && r.NativeCheck != nil && r.NativeCheck.Attempted && r.CostReports == r.Requests
 			blocked = blocked || !restored
 		}
 		blocked = blocked || len(r.Steps) != r.Requests || n.Full && (r.Answered != 3 || r.Tool != "通过" || r.Stream != "通过")

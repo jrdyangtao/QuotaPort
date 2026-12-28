@@ -166,7 +166,7 @@
       <label>推理协议<select id="winProtocol"><option value="responses">Responses</option><option value="chat">Chat Completions</option></select></label>
       <label id="winHostBox">本机服务地址<input id="winHost" value="http://127.0.0.1:61001" maxlength="255" autocomplete="off"></label>
       <label id="winLimitBox">每账号转发上限（1–100）<input id="winLimit" type="number" min="1" max="100" value="40"></label>
-      <label id="winQuotaBox">临时 Key 授权上限 / 账号（美元）<input id="winQuota" type="number" min="0.01" max="10" step="0.01" value="5.00"></label>
+      <label id="winQuotaBox">整批 Key 授权上限（美元）<input id="winQuota" type="number" min="0.01" max="10" step="0.01" value="5.00"></label>
      </div><p id="winRoot"></p>
      <h3>推理与等待时限</h3>
      <div class="probeFields">
@@ -178,10 +178,10 @@
      <p id="winChanshuiTimes">Web 和 v1 按请求传 timeout，并非整项任务时长。绘图可能等待识图；上游响应头、网关、输出与模型限制仍生效，延长等待不保证消除截断。CPA 每账号最多 8 分钟，本机仍限制单请求输出 32,768 Token。</p>
      <label><input type="checkbox" id="winAutoRead">撤权恢复后自动续取同源原报告 / 本人作品（仅 GET，最多 6 轮、3 分钟）</label>
      <div id="winSubTimes"><h3>仅 Sub2API</h3><div class="probeFields">
-      <label>临时 Key（分钟，2–20）<input type="number" id="winLease" min="2" max="20" value="10"></label>
+      <label>整批 Key 有效期（分钟，2–20）<input type="number" id="winLease" min="2" max="20" value="10"></label>
       <label>每轮核费（秒，10–600）<input type="number" id="winVerify" min="10" max="600" value="300"></label>
       <label>核费并发（1–3）<input type="number" id="winWorkers" min="1" max="3" value="3"></label>
-     </div><p id="winChanshuiKey">默认 Key 10 分钟，超过 10 分钟必须另行确认。会话、批次、账号与 Key 以先到者为准，预留恢复时间，不自动续签。报告和账单可在恢复后只读续取，最长保留续取资格 24 小时，重启后仅手动。</p>
+     </div><p id="winChanshuiKey">整批共用 1 把临时 Key，等待和切换账号也会计时。默认 10 分钟，超过 10 分钟必须另行确认。会话、批次、账号与 Key 以先到者为准，预留恢复时间，不自动续签。报告和账单可在恢复后只读续取，最长保留续取资格 24 小时，重启后仅手动。</p>
      <label><input type="checkbox" id="winAutoVerify">核费暂缺或超时后自动断点复核 1 次（只查已有用量，不补账号分）</label></div>
     </details>
     <div class="winLine"><button id="winRun" disabled>开始检测 0 个账号</button><span id="winWhy" role="status"></span><button id="winFix">去处理</button></div>
@@ -189,7 +189,7 @@
      <h2 id="winConfirmTitle">确认本轮维护窗口</h2>
      <p id="winScope"></p><p id="winBudget" class="attention"></p>
      <label><input type="checkbox" id="winTerms">我已排空请求、暂停外部流量及其他管理员写入，确认无隐藏回退、跨节点路由或代理跳转。授权真实付费推理、临时中断此池及关联分组，出现故障时允许独立恢复；恢复凭据加密暂存至清理结束。并发计费可能超限，取消不退费。</label>
-     <label id="winExtendBox" class="attention" hidden><input type="checkbox" id="winExtend">我明确同意本轮每个账号的临时 Key 超过 10 分钟，按上述时长一次签发，可能增加暴露和费用风险，不续签。</label>
+     <label id="winExtendBox" class="attention" hidden><input type="checkbox" id="winExtend">我明确同意本批次共用的临时 Key 有效期超过 10 分钟，按上述时长一次签发，可能增加暴露和费用风险，不续签。</label>
      <label id="winDrawingBox" class="attention" hidden><input type="checkbox" id="winDrawConsent">同意每个目标加入鹈鹕绘图，可能产生额外长输出与重试费用。仅预览本轮可安全重建的本人作品。</label>
      <label id="winPublicBox" class="attention" hidden><input type="checkbox" id="winPublic">单独授权向 https://chanshui.dev 传输公网 HTTPS 网关地址、模型、临时 Key、合成题与响应。Web 报告、模型和作品可能进入公开历史与图集，第三方可保留 30 天；无法撤回已发内容或远程取消，公网直连无法本机限次。<span id="winGuardTerms" hidden>CPA 使用同源组件：每账号独立随机授权，服务端最长 8 分钟，仅限指定模型与协议；停流直到撤权和恢复确认，断网时可能需手动恢复。</span></label>
      <div class="winLine"><button id="winBack">取消</button><button id="winSubmit" disabled>确认并开始</button><span id="winSubmitWhy"></span></div>
@@ -198,7 +198,7 @@
    <details><summary>选择检测方式与部署说明</summary>
     <p>快速检测直接向本站发送单题，预期答案仅供本机匹配。命中率仅反映该题的表现，无法证明模型身份。每个目标结束先尝试恢复，检测历史最多保留 100 条。回复仅保存在本机加密文件中，可随历史一起清除。</p>
     <p>官网使用第三方服务；选择本地须另行启动同机服务，无需导入数据。私网请在本机部署 Chanshui 并允许可信回环，服务与 QuotaPort 必须共享本机回环；本地失败绝不转公网。公网可达的 Sub2API 免部署，可单独授权官方服务。原版 CPA 缺少可核验的服务端限时授权。公网需独立 v8、同源 qp-cpa-guard/1 和维护隔离，选模型后点「核验公网组件」。本地或公网只给检测服务临时授权，不交出站点长期 Key。</p>
-    <p>请在站点设置开启 CPA 账号管理或 Sub2API 调度管理。仅支持能核验在途、凭据和追踪的独立 CPA 及可核对账号、分组、用量的 Sub2API。后者须登录有权绑定分组的本站用户（非管理 Key），能创建、查询、更新、删除绑定现有组的限额 Key。创建先限一天，立即缩短为确认的时长并回读后才使用（默认 10 分钟）。每账号检测以授权和高级设置中的较短时限为准，Chanshui 提交间隔至少 61 秒。取消关闭转发并撤销授权，不保证第三方工作线程停止。</p>
+    <p>请在站点设置开启 CPA 账号管理或 Sub2API 调度管理。仅支持能核验在途、凭据和追踪的独立 CPA 及可核对账号、分组、用量的 Sub2API。后者须登录有权绑定分组的本站用户（非管理 Key），能创建、查询、更新、删除绑定现有组的限额 Key。同站点、同分组的本批账号共用 1 把 Key 和一份额度。切换时先停用并回读，下一账号完成隔离后再启用，批次结束即删除。创建先限一天，立即缩短为确认的时长并回读后才使用（默认 10 分钟）。每账号检测以授权和高级设置中的较短时限为准，Chanshui 提交间隔至少 61 秒。取消关闭转发并撤销授权，不保证第三方工作线程停止。</p>
     <button id="winDocs">官网与文档 ↗</button> <button id="winSource">开源仓库 ↗</button> <button id="winCopy">复制本机 AI 部署提示词</button><span id="winCopyResult"></span>
    </details>
   </article>

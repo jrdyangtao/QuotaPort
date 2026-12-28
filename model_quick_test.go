@@ -60,7 +60,7 @@ func TestQuickMaintenance(t *testing.T) {
 					}
 				}
 				history, e := testRound(context.Background(), b, w, p)
-				if e != nil || len(history) != 2 || g.infer != 6 || g.store.pending() || g.off[1] || g.off[2] || !g.off[3] || !cpa && (g.deleted != 2 || g.issued != 2) {
+				if e != nil || len(history) != 2 || g.infer != 6 || g.store.pending() || g.off[1] || g.off[2] || !g.off[3] || !cpa && (g.deleted != 1 || g.issued != 1) {
 					t.Fatalf("batch %v targets=%d sent=%d", e, len(history), g.infer)
 				}
 				for i, r := range history {

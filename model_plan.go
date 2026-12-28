@@ -268,7 +268,7 @@ func (r *modelReport) gradePlan() {
 	}
 	complete = complete && cursor == r.Requests
 	if r.Binding == "window" {
-		complete = complete && (r.Platform == cpaPlatform && r.Recovery == "已关闭本机转发并恢复" || r.Platform == subPlatform && r.NativeCheck != nil && r.NativeCheck.Attempted && r.CostReports == r.Requests && r.Recovery == "已撤权并恢复")
+		complete = complete && (r.Platform == cpaPlatform && r.Recovery == "已关闭本机转发并恢复" || r.Platform == subPlatform && r.NativeCheck != nil && r.NativeCheck.Attempted && r.CostReports == r.Requests && r.subRestored())
 	}
 	if r.Binding == "usage" || r.Binding == "dedicated" {
 		complete = complete && r.CostReports == r.Requests

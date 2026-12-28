@@ -271,7 +271,7 @@ func (b *modelBook) startWindow(action string, p probeInput) {
 		b.events <- probeEvent{message: msg, err: e, preview: preview}
 	}()
 }
-func (b *modelBook) windowBatch(parent context.Context, store windowStore, w windowConn, in probeInput, watch func() (func(), error)) error {
+func (b *modelBook) windowBatch(parent context.Context, store windowStore, w windowConn, in probeInput, watch func() (func(), error)) (result error) {
 	unlock, e := store.lock()
 	if e != nil {
 		return e
@@ -323,7 +323,25 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 	}
 	seen := map[string]bool{}
 	var initial windowPool
+	var lease subBatch
+	shared := !w.cpa() && len(in.Accounts) > 1
+	defer func() {
+		if e := lease.close(store); e != nil {
+			result = errors.Join(result, e)
+		}
+	}()
 	for i, mark := range in.Accounts {
+		if ctx.Err() != nil {
+			return stopped(ctx)
+		}
+		if shared && i > 0 {
+			if lease.parked == nil || lease.parked.Key == nil || lease.prior == nil {
+				return errBatchKey
+			}
+			if time.Until(time.Unix(lease.parked.Key.Expires, 0)) <= 16*time.Second {
+				return errKeyTime
+			}
+		}
 		if !in.sessionUntil.IsZero() && time.Until(in.sessionUntil) < 3*time.Minute+reserve(min(18, in.Window.Limit))+20*time.Second {
 			return errSessionTime
 		}
@@ -351,7 +369,7 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			if e != nil {
 				return e
 			}
-			if e = store.throttle(ctx, base, false, progress); e != nil {
+			if e = lease.throttle(ctx, store, base, progress); e != nil {
 				return e
 			}
 		}
@@ -380,16 +398,49 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 				seen[m] = true
 			}
 		}
-		plan := &recoveryPlan{Drain: in.Window.API != "", Conn: w, Before: live, Target: mark, Writes: map[string]string{}, Created: time.Now().Unix()}
+		plan := &recoveryPlan{Drain: shared || in.Window.API != "", Conn: w, Before: live, Target: mark, Writes: map[string]string{}, Created: time.Now().Unix()}
+		if lease.parked != nil {
+			current, e := b.windowConn(in)
+			if e != nil || current.Admin != w.Admin || current.Group != w.Group || auditOrigin(current) != auditOrigin(w) {
+				return errAccountChanged
+			}
+			plan.Key = lease.parked.Key
+			if e = plan.readBatchKey(ctx, "inactive"); e != nil {
+				return e
+			}
+		}
 		if e = store.save(plan); e != nil {
 			return e
 		}
+		// The new journal now owns the same lease. No gap in crash coverage.
+		lease.parked = nil
 		var proof *auditBinding
-		r, runErr := b.windowTarget(ctx, store, plan, in, progress, &proof)
-		progress("撤销临时授权并恢复调度")
+		r, runErr := b.windowTarget(ctx, store, plan, in, progress, &proof, &lease)
+		if r.proof != nil {
+			proof = &r.proof.auditBinding
+		}
+		if proof != nil {
+			proof.Prior = lease.prior
+		}
+		park := shared && i+1 < len(in.Accounts) && runErr == nil && ctx.Err() == nil
+		if park {
+			progress("暂停批次 Key，核对停用状态")
+			if e = plan.setBatchKey(ctx, false); e != nil {
+				runErr = e
+				park = false
+			}
+		}
+		if park {
+			progress("批次 Key 已停用，排空并恢复调度")
+		} else {
+			progress("撤销临时授权并恢复调度")
+		}
 		recovery, done := context.WithTimeout(context.Background(), 3*time.Minute)
-		restoreErr := store.restore(recovery, plan)
+		restoreErr := store.restoreTarget(recovery, plan, park)
 		done()
+		if park {
+			lease.parked = plan
+		}
 		if runErr != nil && ctx.Err() != nil && (errors.Is(runErr, context.Canceled) || errors.Is(runErr, context.DeadlineExceeded) || runErr.Error() == "已取消") {
 			runErr = stopped(ctx)
 		}
@@ -398,6 +449,9 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			r.rememberIssue(r.Fault)
 		}
 		r.Recovery = "已撤权并恢复"
+		if park {
+			r.Recovery = batchPaused
+		}
 		if w.cpa() && in.Window.Engine != "public" {
 			r.Recovery = "已关闭本机转发并恢复"
 		}
@@ -409,7 +463,7 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			}
 		}
 		if restoreErr == nil && ctx.Err() == nil && r.Audit != nil && r.Audit.ReadUntil > 0 && (in.Window.Times.AutoRead && (runErr == nil || retryAuditRead(runErr) || errors.Is(runErr, errKeyTime) || errors.Is(runErr, errAccountTime)) || r.Audit.Pelican && r.Audit.Drawing != nil && r.Audit.Drawing.Stage == "done" && r.Audit.Document.Status == "done") {
-			progress("已撤权恢复 · 只读获取原报告或本人作品")
+			progress("调度已恢复 · 只读获取原报告或本人作品")
 			if e := store.reports().continueAudit(ctx, &r, in.Window.Times.AutoRead); e != nil {
 				r.Audit.ReadNote = e.Error()
 			} else {
@@ -422,7 +476,7 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			v := r.NativeCheck
 			v.RetryUntil = q.Until
 			if restoreErr == nil {
-				progress("撤权恢复完成 · 只读核对本轮已发送请求")
+				progress("调度已恢复 · 只读核对本轮已发送请求")
 				live := func() bool {
 					t := b.sites()[w.Site.ID]
 					return t.key == w.Admin && !t.site.Disabled && t.site.ManageRoute && t.site.approved() && auditOrigin(windowConn{Site: t.site, Version: t.version}) == q.Origin
@@ -447,7 +501,7 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 				// No trusted 202: a short, immediate lookup only, never a resubmission.
 				b.interruptedCost(ctx, w, proof, &r)
 			} else {
-				progress("已撤权恢复 · 只读核对本轮已有用量")
+				progress("调度已恢复 · 只读核对本轮已有用量")
 				if e := b.checkAuditCost(ctx, store.reports(), w, proof, &r, in.Window.Times, runErr != nil); e != nil && runErr == nil {
 					runErr = e
 				}
@@ -456,6 +510,13 @@ func (b *modelBook) windowBatch(parent context.Context, store windowStore, w win
 			r.Audit.Verification = auditVerification{State: "complete", Listed: true, Found: r.Requests, Checked: r.Requests, Passed: r.Requests}
 			if !r.Audit.solo() {
 				r.Audit.promote()
+			}
+		}
+		if park && runErr == nil {
+			if proof == nil || proof.next == nil || r.Account != mark || r.CostReports != r.Requests {
+				runErr = errReceipt
+			} else {
+				lease.prior = proof.next
 			}
 		}
 		if runErr != nil {
@@ -513,7 +574,7 @@ func monitorSleep(ctx context.Context, cancel context.CancelFunc) func() {
 	}()
 	return stop
 }
-func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *recoveryPlan, in probeInput, progress func(string), proof **auditBinding) (r modelReport, err error) {
+func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *recoveryPlan, in probeInput, progress func(string), proof **auditBinding, lease *subBatch) (r modelReport, err error) {
 	limit := in.Window.accountTime(p.Conn.cpa())
 	if in.Window.Engine == "native" {
 		limit = nativeTime(in.Native)
@@ -563,11 +624,17 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 			return
 		}
 	} else if !w.cpa() {
-		progress(fmt.Sprintf("签发并回读 %d 分钟限额 Key（不续签）", o.Times.defaults().Lease))
-		secret, err = p.leaseFor(ctx, store, o.Quota, o.Times.defaults().Lease, o.Times.Extend)
-		if err != nil {
-			return
+		if p.Key == nil {
+			if lease.secret != "" {
+				return r, errBatchKey
+			}
+			progress(fmt.Sprintf("签发本批次唯一临时 Key · %d 分钟，不续签", o.Times.defaults().Lease))
+			lease.secret, err = p.leaseFor(ctx, store, o.Quota, o.Times.defaults().Lease, o.Times.Extend)
+			if err != nil {
+				return
+			}
 		}
+		secret = lease.secret
 	}
 	if p.Key != nil {
 		var end context.CancelFunc
@@ -583,6 +650,12 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 	}
 	if err = p.isolate(ctx, store); err != nil {
 		return
+	}
+	if lease.prior != nil {
+		progress("复核此前账单并启用同一批次 Key")
+		if err = lease.resume(ctx, p); err != nil {
+			return
+		}
 	}
 	if r.Channel == "" {
 		r.Channel = identity("window", p.Target, w.Group, in.Model, in.Protocol, o.Engine, o.Preset, o.Sections, o.API, o.Concurrency, o.Pelican)
@@ -619,7 +692,7 @@ func (b *modelBook) windowTarget(parent context.Context, store windowStore, p *r
 			root += guard.Prefix
 		}
 		// The outbound credential must be the exact short-lived grant minted
-		// for this target, not just a string that happens to look like a key.
+		// for this batch, not just a string that happens to look like a key.
 		if w.cpa() {
 			if p.Guard.Scope.Digest != guard.Digest(secret) || p.Guard.Scope.Expires <= time.Now().Unix() {
 				return r, errGuard

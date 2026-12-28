@@ -183,7 +183,7 @@ func (p *recoveryPlan) checkLease(ctx context.Context) error {
 	if e := p.Conn.request(ctx, "GET", fmt.Sprintf("/api/v1/keys/%d", k.ID), nil, &v); e != nil {
 		return e
 	}
-	if !k.owns(v) || v.Group != p.Conn.Group || v.Status != "active" || v.Quota != k.Quota || v.Expires.Unix() != k.Expires || v.Used == nil || *v.Used < 0 || *v.Used >= k.Quota {
+	if !p.batchKeyState(v, "active") {
 		return errWindowKey
 	}
 	return nil
