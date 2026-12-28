@@ -4,17 +4,17 @@
     <title>QuotaPort</title>
     <sparkle:bundleIdentifier>com.gitlab.yangtao2.quotalens</sparkle:bundleIdentifier>
     <item>
-      <title>QuotaPort 2.2.0</title>
-      <pubDate>Mon, 28 Dec 2026 03:07:12 +0000</pubDate>
-      <sparkle:version>26</sparkle:version>
-      <sparkle:shortVersionString>2.2.0</sparkle:shortVersionString>
+      <title>QuotaPort 2.3.0</title>
+      <pubDate>Mon, 28 Dec 2026 07:38:03 +0000</pubDate>
+      <sparkle:version>27</sparkle:version>
+      <sparkle:shortVersionString>2.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text">本项目全部由 AI 生成。&#xA;&#xA;QuotaPort 2.2.0 · Sub2API 批次共享临时密钥&#xA;&#xA;- 在同一 Sub2API 站点、同一分组一次勾选多个账号时，整批只创建一把临时 Key。快速检测、本地 Chanshui 和 Chanshui 官网均按账号串行执行。新批次和复测使用新 Key，CPA 授权方式不变。&#xA;- 整批默认共用 5 美元授权上限和 10 分钟有效期。账号切换、等待和核费都占用有效期。高级设置可调整整批上限和时长，授权不足会停止，不自动续签。&#xA;- 切换账号时先停用临时 Key 并恢复调度。核对已有账单、隔离下一账号后再启用。各账号独立核对请求和费用。批次结束、取消或异常时尝试删除，清理失败请按提示紧急恢复。&#xA;&#xA;仅在有维护权限且已停流的站点执行。站点需支持更新并回读 Key 状态。官网检测会向第三方发送同一把临时 Key，在启用期间可使用剩余授权。检测会真实计费，授权金额不代表预计费用。&#xA;&#xA;适用于 macOS 13 及以上的 Apple Silicon Mac。请备份应用数据并核对 SHA256SUMS。应用采用 ad-hoc 临时签名，未获 Apple Developer ID 签名和公证。回退前先完成撤权与恢复，再退出并安装已校验的 2.1.1。</description>
-      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v2.2.0/QuotaPort-arm64.dmg" length="8515904" type="application/octet-stream" sparkle:edSignature="m2nN63NwdeAtLDJ0delsy9jqV9uOJAPzBlG/vPtH5zDhsEHO0IsAseeE297JX5OKBC+u2M93PbvaqsxHheOODA=="/>
+      <description sparkle:format="plain-text">本项目全部由 AI 生成。&#xA;&#xA;QuotaPort 2.3.0 · 智能费用估算&#xA;&#xA;- 在「Token 用量 → 用量设置 → 费用估算」查看模型价格。默认首次联网同步，以后每 24 小时更新。支持立即同步和关闭自动同步。切换到人民币后可自动更新美元汇率。&#xA;- 模型名称和用量在 Mac 上匹配。优先使用自定义价格，支持模型别名、恢复自动价格和查看本机调价记录。已有手动单价会保留。&#xA;- 首次匹配后补算已有用量，后续按本机记录的调价时间计算。也可选择按最新单价重算全部历史。无可靠报价的用量继续标记为未计价。&#xA;- 同步只从 models.dev、LiteLLM 和 ExchangeRate-API 获取公共数据。断网时保留缓存和内置单价。估算金额仅供参考，请以实际账单为准。&#xA;&#xA;适用于 macOS 13 及以上的 Apple Silicon Mac。首次启动可能重新索引本机日志。升级前请备份应用数据，核对 SHA256SUMS。应用采用 ad-hoc 临时签名，未获 Apple Developer ID 签名和公证。</description>
+      <enclosure url="https://github.com/jrdyangtao/QuotaPort/releases/download/v2.3.0/QuotaPort-arm64.dmg" length="8561900" type="application/octet-stream" sparkle:edSignature="pba8ajbcFro/uxtK81pVk9YROIZgNpdFz2JViC3EXJZ27vOGCnATpMog5ZKOXIvPAb5XIgBa07oCZ0DaycaZBA=="/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: N7068pnITgL/YBDuUY6mFoqAJVQfaxNSmU9hG4loGk/r47QL2aTgbRkI08WnwAadcqiKmphtjb8hNqoFlCTEAA==
-length: 2220
+edSignature: 022nJLe9+iGqSHfHnnTbNveuq1MQ/W4WckbkblUowLbHcSuhGwupifQ6aACMMwDhn251D7yvopAZqE/zoYWHAQ==
+length: 2002
 -->
