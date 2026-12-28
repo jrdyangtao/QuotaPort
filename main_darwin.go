@@ -442,7 +442,7 @@ func main() {
 			bar.ProbeIssues = probes.issues(time.Now())
 			bar.publish(true)
 			return
-		case "usageSave", "usageClear", "usageRefresh", "usageRebuild", "usageExport":
+		case "usageSave", "usageClear", "usageRefresh", "usageRebuild", "usageExport", "usagePrices":
 			requestUsage(usageCommand{Action: r.Action, Config: r.Usage, Filter: r.Filter})
 			return
 		case "boot":

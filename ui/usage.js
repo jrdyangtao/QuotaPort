@@ -60,7 +60,9 @@ const name=p=>botKey(p)?data.Orca?.Bots[botKey(p)]||'Orca Bot':p?(data.Config.Pr
 const color=(p,i=0)=>botKey(p)?usageColors[parseInt(botKey(p).slice(0,6),16)%usageColors.length]:data.Config.Projects[p]?.Color||usageColors[(data.Projects.indexOf(p)>=0?data.Projects.indexOf(p):i)%usageColors.length];
 const dot=c=>`<i class="uDot" style="background:${c}"></i>`;
 const label=(key,v)=>key==='Project'?name(v):key==='Session'?(chatLabel(sessionChat(v))||liveMap.get(v)?.Title||'会话 '+v.slice(0,8)):v;
-const money=r=>esc(tokenPrice(r,data.Config));
+let pricing;
+const displayPrice=r=>tokenPrice(r,data.Config.AutoRate&&data.Pricing?.CNY?{Currency:data.Config.Currency,Rate:data.Pricing.CNY}:data.Config);
+const money=r=>esc(displayPrice(r));
 const projectValue=v=>v||'@none';
 const pathValue=v=>v==='@none'?'':v;
 const filtered=()=>data.Rows.filter(r=>(!project||r.Project===pathValue(project))&&(!tool||r.Tool===tool)&&(!model||r.Model===model)&&(!chat||r.Chat===chat)&&(!session||r.Session===session));
@@ -220,7 +222,7 @@ function heat(rows){
         const level=!r?0:Math.max(1,Math.ceil(Math.sqrt(r.Total/max)*4));
         const col=Math.floor(n/7)+2;
         if(day.endsWith('-01'))months+=`<span style="grid-column:${col}/span 3;grid-row:1">${+day.slice(5,7)}月</span>`;
-        const txt=day+' · '+fmt(r?.Total||0)+' Token'+(r?' · '+tokenPrice(r,data.Config):'');
+        const txt=day+' · '+fmt(r?.Total||0)+' Token'+(r?' · '+displayPrice(r):'');
         squares+=`<button class="heatCell lv${level} ${selectedDay===day?'picked':''}" data-day="${day}" aria-label="${esc(txt)}" title="${esc(txt)}" style="grid-column:${col};grid-row:${n%7+2}" ${day>today()?'disabled':''}></button>`;
     }
     const years=[...new Set([today().slice(0,4),...rows.map(r=>r.Day.slice(0,4)),y])].sort().reverse();
@@ -313,6 +315,7 @@ window.receiveUsage=e=>{
     }
     if(e.error||e.message){pending='';notice=e.error||e.message}
     if(e.progress)pending=e.progress;
+    if(e.data||e.error)pricing?.refresh();
     render();
 };
 function openPage(k){
@@ -416,6 +419,7 @@ document.addEventListener('keydown',e=>{
 
 
 function dialog(body){
+    pricing=null;
     $('usageForm').innerHTML=body;
     if(!$('usageDialog').open)$('usageDialog').showModal();
     $('usageDialog').scrollTop=0;
@@ -582,48 +586,15 @@ function settings(view='source',preserve=false){
      <label>其他日志目录<textarea id="uPaths" rows="3" placeholder="每行一个完整目录，例如 ~/Work/.codex/sessions">${esc((c.Paths||[]).join('\n'))}</textarea></label>
      ${help('只选择存放会话日志的文件夹。用量、模型、时间与项目路径仅保存在本机，不保存对话正文。取消勾选或移除日志后，已导入的历史仍会保留。')}
      <div class="line"><button type="button" id="rebuild">${c.Paused?"恢复并重新扫描":"重新扫描全部日志"}</button><button class="danger" id="clearUsage" type="button">清除本机统计…</button></div>`;
-    const amount=(id,t,v,min='0')=>`<label>${t}<input id="${id}" type="number" min="${min}" max="10000000" step="any" required value="${v}"></label>`;
-    const names=[...new Set([...unique(data.Rows,'Model'),...Object.keys(c.Prices),...Object.keys(data.Prices)])];
-    const price=`<div class="priceFields">
-      <label>显示货币${select('currency',[['USD','美元 USD'],['CNY','人民币 CNY']],c.Currency,'货币')}</label>
-      ${amount('rate','1 美元兑人民币',c.Rate,'0.0001')}${amount('subscription','每月订阅费（美元）',c.Subscription)}
-      </div>${help('汇率手动设置。填写订阅费后，可对比本月全部用量的 API 等值费用与订阅费。')}
-      <div class="line"><b>模型单价</b><small>美元 / 百万 Token</small></div>
-      ${select('modelPricing',names.map(m=>[m,m]),names[0],'模型名称')}
-      <div class="priceFields" id="rates"></div>
-      <div class="line"><span id="priceState"></span><button type="button" id="resetPrice">恢复默认单价</button></div>
-      ${help('基于 LiteLLM 公开基础单价快照（2026-12-20）。修改单价会重新估算全部历史。未设置单价的模型单独标记，实际费用请以账单为准。')}`;
+    const price='<div id="pricePanel"></div>';
     dialog(nav+`<form id="uForm">${view==='source'?source:view==='orca'?orcaSettings(c.Orca??={}):price}<p class="bad" id="uProblem"></p><div class="actions"><button type="submit" class="primary">保存设置</button></div></form>`);
-    let activeModel='',touched=false;
-    function readPrice(){
-        if(!touched)return true;
-        const inputs=[...$('rates').querySelectorAll('input')];
-        if(!inputs.every(x=>x.value!==''&&x.validity.valid)){
-            $('uProblem').textContent='请将各项单价填写完整。未使用的缓存写入单价可填 0。';return false;
-        }
-        Object.defineProperty(c.Prices,activeModel,{value:inputs.map(x=>Number(x.value)),enumerable:true,configurable:true,writable:true});
-        return true;
-    }
-    function showPrice(){
-        activeModel=$('modelPricing').value;touched=false;
-        const base=activeModel.replace(/-(?:20\d\d-\d\d-\d\d|20\d{6})$/,'');
-        const own=Object.hasOwn(c.Prices,activeModel);
-        const p=own?c.Prices[activeModel]:Object.hasOwn(c.Prices,base)?c.Prices[base]:Object.hasOwn(data.Prices,base)?data.Prices[base]:null;
-        $('rates').innerHTML=['普通输入','缓存读取','输出','缓存写入 5 分钟','缓存写入 1 小时'].map((t,i)=>amount('unit'+i,t,p?p[i]:i>=3?0:'').replace('required','')).join('');
-        $('priceState').textContent=own?'自定义单价':p?'基础单价':'未计价，填写后生效';
-        $('rates').oninput=()=>{touched=true;$('priceState').textContent='自定义单价'};
-        $('uProblem').textContent='';
-    }
     if(view==='orca'){
         $('detectOrca').onchange=()=>{$('orcaRefresh').disabled=!$('detectOrca').checked||!!c.Paused};
         $('detectOrca').onchange();
         $('orcaRefresh').onclick=()=>{if(read())save()};
         $('orcaLinks').onclick=()=>{if(read())mappings()};
     }else if(view==='price'){
-        $('rate').max=10000;
-        showPrice();
-        $('modelPricing').onchange=()=>{if(readPrice())showPrice();else $('modelPricing').value=activeModel};
-        $('resetPrice').onclick=()=>{delete c.Prices[activeModel];showPrice()};
+        pricing=pricingPanel(c,()=>data,()=>send('usagePrices'));
     }else{
         $('followSessions').onchange=()=>{$('showTitles').disabled=!$('followSessions').checked};
         $('followSessions').onchange();
@@ -652,8 +623,7 @@ function settings(view='source',preserve=false){
                 $('uProblem').textContent='请填写不超过 32 个目录，使用绝对路径或 ~/ 开头的路径。';return false;
             }
         }else{
-            if(!readPrice())return false;
-            c.Currency=$('currency').value;c.Rate=Number($('rate').value);c.Subscription=Number($('subscription').value);
+            return pricing.read();
         }
         return true;
     }

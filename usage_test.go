@@ -302,7 +302,10 @@ func TestUsageWorker(t *testing.T) {
 	commands := make(chan usageCommand, 4)
 	replies := make(chan usageUpdate, 16)
 	finished := make(chan struct{})
-	go func() { defer close(finished); monitorUsage(filepath.Join(home, "support"), home, commands, replies) }()
+	go func() {
+		defer close(finished)
+		monitorPricedUsage(filepath.Join(home, "support"), home, commands, replies, nil)
+	}()
 	defer func() {
 		close(commands)
 		select {

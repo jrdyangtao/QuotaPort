@@ -17,6 +17,7 @@ import (
 )
 
 type usageIndex struct {
+	book            priceBook
 	orca            orcaCache
 	watch           map[string]bool
 	modelFiles      map[string]bool
@@ -35,7 +36,19 @@ func initIndex(dir, home string) (*usageIndex, error) {
 	}
 	u := &usageIndex{db: db, home: home, config: defaultUsage(), events: map[string]usageRecord{}, cursors: map[string]usageCursor{}}
 	for k, read := range map[string]func(string, []byte) error{
-		"config": func(_ string, b []byte) error { return json.Unmarshal(b, &u.config) },
+		"config": func(_ string, b []byte) error {
+			if err := json.Unmarshal(b, &u.config); err != nil {
+				return err
+			}
+			var legacy struct{ AutoRate *bool }
+			if err := json.Unmarshal(b, &legacy); err != nil {
+				return err
+			}
+			if legacy.AutoRate == nil && u.config.Rate != 7 {
+				u.config.AutoRate = false
+			}
+			return nil
+		},
 		"cursor": func(id string, b []byte) error {
 			var c usageCursor
 			err := json.Unmarshal(b, &c)
@@ -58,6 +71,7 @@ func initIndex(dir, home string) (*usageIndex, error) {
 		db.close()
 		return nil, errIndex
 	}
+	u.loadRates()
 	return u, nil
 }
 func (u *usageIndex) save(cfg UsageConfig, clear bool) error {
@@ -68,12 +82,39 @@ func (u *usageIndex) save(cfg UsageConfig, clear bool) error {
 		cfg.Orca.Aliases = nil
 	}
 	if !cfg.valid() {
-		return errors.New("请检查监测目录、汇率、模型单价、项目合并和 Orca 设置")
+		return errors.New("请检查监测目录、汇率、单价、模型别名、项目合并和 Orca 设置")
 	}
-	if e := u.db.write(clear, func(put dbWrite) error { return put("config", "settings", cfg) }); e != nil {
+	next := u.book
+	if clear {
+		next.History = nil
+	} else {
+		now := time.Now()
+		names := u.priceNames(u.config)
+		for model := range cfg.Prices {
+			names[model] = true
+		}
+		for model := range cfg.PriceAliases {
+			names[model] = true
+		}
+		next.record(names, u.config, now)
+		next.record(names, cfg, now)
+	}
+	if e := u.db.write(clear, func(put dbWrite) error {
+		if e := put("config", "settings", cfg); e != nil {
+			return e
+		}
+		if clear {
+			if e := put("rates", "catalog", next.Cards); e != nil {
+				return e
+			}
+			return put("rates", "status", next.priceStatus)
+		}
+		return put("rates", "history", next.History)
+	}); e != nil {
 		return e
 	}
 	u.config = cfg
+	u.book = next
 	if clear {
 		u.cursors = map[string]usageCursor{}
 		u.events = map[string]usageRecord{}
@@ -163,7 +204,7 @@ func readUsageFile(path string, prev usageCursor, force bool, roots rootCache) (
 	if err != nil || !info.Mode().IsRegular() {
 		return prev, nil, errIndex
 	}
-	force = force || !prev.IndexedModels
+	force = force || !prev.IndexedModels || !prev.IndexedRates
 	size, stamp := info.Size(), info.ModTime().UnixNano()
 	ino := uint64(info.Sys().(*syscall.Stat_t).Ino)
 	if !force && prev.Inode == ino && prev.Size == size && prev.Modified == stamp {
@@ -240,6 +281,7 @@ func readUsageFile(path string, prev usageCursor, force bool, roots rootCache) (
 		return prev, nil, errIndex
 	}
 	c.IndexedModels = true
+	c.IndexedRates = true
 	if c.Track.At > 0 {
 		c.Track.Home = codexRoot(path)
 	}

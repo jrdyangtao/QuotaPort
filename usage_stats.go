@@ -34,23 +34,25 @@ type ProjectRule struct {
 	Hidden              bool
 }
 type UsageConfig struct {
-	CodexHomes                     []string
-	ModelNotify                    bool
-	Orca                           orcaOptions
-	DisableSessions, SessionTitles bool
-	Codex, Claude, Paused          bool
-	Paths                          []string
-	Currency                       string
-	Rate, Subscription             float64
-	Prices                         map[string]Price
-	Projects                       map[string]ProjectRule
+	CodexHomes                         []string
+	ModelNotify                        bool
+	Orca                               orcaOptions
+	DisableSessions, SessionTitles     bool
+	Codex, Claude, Paused              bool
+	Paths                              []string
+	Currency                           string
+	Rate, Subscription                 float64
+	Prices                             map[string]Price
+	PriceAliases                       map[string]string
+	AutoPrices, AutoRate, LatestPrices bool
+	Projects                           map[string]ProjectRule
 }
 
 func defaultUsage() UsageConfig {
-	return UsageConfig{Codex: true, Claude: true, Paths: []string{}, Currency: "USD", Rate: 7, Prices: map[string]Price{}, Projects: map[string]ProjectRule{}}
+	return UsageConfig{AutoPrices: true, AutoRate: true, PriceAliases: map[string]string{}, Codex: true, Claude: true, Paths: []string{}, Currency: "USD", Rate: 7, Prices: map[string]Price{}, Projects: map[string]ProjectRule{}}
 }
 func (c UsageConfig) valid() bool {
-	if !c.Orca.valid() || c.Currency != "USD" && c.Currency != "CNY" || c.Rate <= 0 || c.Rate > 10000 || c.Subscription < 0 || c.Subscription > 1e7 || len(c.CodexHomes) > 32 || len(c.Paths) > 32 || len(c.Prices) > 500 || len(c.Projects) > 5000 {
+	if !c.validAliases() || !c.Orca.valid() || c.Currency != "USD" && c.Currency != "CNY" || c.Rate <= 0 || c.Rate > 10000 || c.Subscription < 0 || c.Subscription > 1e7 || len(c.CodexHomes) > 32 || len(c.Paths) > 32 || len(c.Prices) > 500 || len(c.Projects) > 5000 {
 		return false
 	}
 	for _, path := range append(append([]string{}, c.Paths...), c.CodexHomes...) {
@@ -63,7 +65,7 @@ func (c UsageConfig) valid() bool {
 			return false
 		}
 		for _, v := range p {
-			if v < 0 || v > 1e7 {
+			if !validUnit(v) {
 				return false
 			}
 		}
@@ -92,17 +94,6 @@ func (c UsageConfig) name(p string) string {
 		return name
 	}
 	return filepath.Base(p)
-}
-func (c UsageConfig) price(model string) (Price, bool) {
-	if v, ok := c.Prices[model]; ok {
-		return v, true
-	}
-	base := datedModel.ReplaceAllString(model, "")
-	if v, ok := c.Prices[base]; ok {
-		return v, true
-	}
-	v, ok := builtinPrices[base]
-	return v, ok
 }
 
 type tokenTotals struct {
@@ -145,6 +136,7 @@ type usageSnapshot struct {
 	Models          []sessionEvidence
 	Orca            *orcaView
 	Config          UsageConfig
+	Pricing         priceView
 	Rows            []*usageBucket
 	Files, Problems int
 	At              int64
@@ -156,11 +148,8 @@ func (u *usageIndex) snapshot(now time.Time) *usageSnapshot {
 	s := &usageSnapshot{Models: u.modelSessions(), Orca: u.orca.view, Config: u.config, Files: u.files, Problems: u.problems, At: now.Unix(), Prices: builtinPrices, Rows: []*usageBucket{}, Projects: []string{}}
 	groups := map[bucketKey]*usageBucket{}
 	seen := map[string]bool{}
-	type priceInfo struct {
-		p  Price
-		ok bool
-	}
-	prices := map[string]priceInfo{}
+	s.Pricing = u.priceView()
+	refs := map[string]map[string]bool{}
 	for _, r := range u.events {
 		at := time.UnixMilli(r.At).In(now.Location())
 		k := bucketKey{at.Format(time.DateOnly), r.Tool, r.Session, r.Model, u.config.project(r.Project), at.Hour()}
@@ -173,12 +162,21 @@ func (u *usageIndex) snapshot(now time.Time) *usageSnapshot {
 			s.Rows = append(s.Rows, b)
 		}
 		b.Last = max(b.Last, r.At/1000)
-		pr, exists := prices[r.Model]
-		if !exists {
-			pr.p, pr.ok = u.config.price(r.Model)
-			prices[r.Model] = pr
+		q := s.quote(r.Model, r.At)
+		if q.Source == "" && r.Billed != "" && u.config.PriceAliases[r.Model] == "" {
+			q = s.quote(r.Billed, r.At)
+			if refs[r.Model] == nil {
+				refs[r.Model] = map[string]bool{}
+			}
+			refs[r.Model][r.Billed] = true
 		}
-		b.add(r.totals(pr.p, pr.ok))
+		if temporaryReviewer(r.Model) && r.Billed == "" && q.Source == "" {
+			s.Pricing.Unresolved[r.Model] = true
+		}
+		b.add(q.estimate(r))
+	}
+	for name, targets := range refs {
+		s.Pricing.References[name] = sortedPriceKeys(targets)
 	}
 	for path := range seen {
 		if path != "" {
@@ -228,7 +226,7 @@ func (s *usageSnapshot) panel(now time.Time) *usagePanel {
 	if n := len(s.Rows); n > 0 {
 		first = time.Unix(s.Rows[n-1].Last, 0).In(d.Location())
 	}
-	p := &usagePanel{ByBot: s.byBot(), At: s.At, Paused: s.Config.Paused, Currency: s.Config.Currency, Rate: s.Config.Rate, Windows: map[string]*usageWindow{}}
+	p := &usagePanel{ByBot: s.byBot(), At: s.At, Paused: s.Config.Paused, Currency: s.Config.Currency, Rate: s.rate(), Windows: map[string]*usageWindow{}}
 	p.ModelIssues, p.ModelLatest = s.modelAlerts(now)
 	p.ModelNotify = s.Config.ModelNotify
 	day := d.Format(time.DateOnly)
