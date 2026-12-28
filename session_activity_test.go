@@ -142,7 +142,7 @@ func TestSessionWorker(t *testing.T) {
 	commands := make(chan usageCommand, 5)
 	updates := make(chan usageUpdate, 16)
 	defer close(commands)
-	go monitorUsage(filepath.Join(home, "support"), home, commands, updates)
+	go monitorPricedUsage(filepath.Join(home, "support"), home, commands, updates, nil)
 	wait := func(n int) {
 		t.Helper()
 		timeout := time.After(7 * time.Second)

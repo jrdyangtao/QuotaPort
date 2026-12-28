@@ -37,12 +37,15 @@ func (t tokenCounts) minus(p tokenCounts) tokenCounts {
 type usageRecord struct {
 	At                                               int64
 	Tool, Model, Project, Session                    string
+	Billed                                           string `json:",omitempty"`
+	Fast                                             bool   `json:",omitempty"`
 	In, Cached, Out, Reason, Write, HourWrite, Other int64
 }
 
 func (r usageRecord) total() int64 { return r.In + r.Out + r.Other }
 
 type usageCursor struct {
+	IndexedRates, Fast            bool
 	IndexedModels                 bool
 	Track                         modelTrack
 	Size, Modified, Offset        int64
@@ -62,6 +65,8 @@ type usageLine struct {
 	Payload                                          struct {
 		ID, Cwd, Model, Type, Timestamp string
 		Provider                        string `json:"model_provider"`
+		Tier                            string `json:"service_tier"`
+		Actual                          string `json:"actual_model"`
 		Effort                          string
 		Reasoning                       string                          `json:"reasoning_effort"`
 		Settings                        turnSettings                    `json:"thread_settings"`
@@ -69,6 +74,8 @@ type usageLine struct {
 		Fork                            string                          `json:"forked_from_id"`
 		Info                            *struct {
 			Model  string
+			Actual string       `json:"actual_model"`
+			Tier   string       `json:"service_tier"`
 			Window int64        `json:"model_context_window"`
 			Total  *tokenCounts `json:"total_token_usage"`
 			Last   *tokenCounts `json:"last_token_usage"`
@@ -209,6 +216,9 @@ func (c *usageCursor) parse(raw []byte, roots rootCache) (string, usageRecord) {
 		if p.Model != "" {
 			c.Model = modelName(p.Model)
 		}
+		if l.Type == "turn_context" {
+			c.Fast = p.Tier == "priority" || p.Tier == "fast"
+		}
 		c.observe(l, ts)
 	case "event_msg":
 		c.observe(l, ts)
@@ -258,6 +268,14 @@ func (c *usageCursor) parse(raw []byte, roots rootCache) (string, usageRecord) {
 			m = p.Model
 		}
 		r = usageRecord{At: ts, Tool: "Codex", Session: c.Session, Project: c.Project, Model: modelName(m), In: d.Input, Cached: min(d.Cache, d.Input), Out: d.Output, Reason: min(d.Reason, d.Output)}
+		if temporaryReviewer(r.Model) {
+			underlying := first(p.Info.Actual, p.Actual, p.Info.Model)
+			if !temporaryReviewer(underlying) {
+				r.Billed = safeSlug(underlying)
+			}
+		}
+		tier := first(p.Info.Tier, p.Tier)
+		r.Fast = tier == "priority" || tier == "fast" || tier == "" && c.Fast
 		if r.In+r.Out == 0 {
 			r.Other = d.Total
 		}

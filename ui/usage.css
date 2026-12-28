@@ -93,11 +93,12 @@ header #updated{flex:0 1 auto;min-width:0}
 .sourceList label{display:flex;align-items:center;gap:7px;font-weight:550}
 .sourceList small{margin:4px 0 14px 22px}.sourceList small:last-child{margin-bottom:0}
 #uPaths{display:block;font:13px/1.5 ui-monospace,monospace;background:var(--paper);border:1px solid var(--line);border-radius:8px;margin-top:8px;resize:vertical;color:inherit;padding:9px;width:100%}
-#pMerge,#modelPricing{display:block;width:100%;margin-top:7px}
+#pMerge{display:block;width:100%;margin-top:7px}
 #pColor{height:30px;width:65px}
 .priceFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0 10px}
 .priceFields :is(input,select){width:100%;height:33px;padding:0 6px;margin-top:5px}
 #priceState{color:var(--muted)}
+#usageDialog nav button.on{transition:none}
 #usageForm #uProblem{color:var(--red)}
 @media(max-width:1230px){header #connection{display:none}#pages button{padding:0 9px}#pages{margin:0}#usageToolbar select{max-width:125px}}
 @media(max-width:1050px){header #sync span{display:none}#sync{padding:0;width:34px}#pages button{padding:0 7px;font-size:12px}header b{font-size:18px}header #updated{max-width:16vw}.metric{padding:14px}.metric small{font-size:11px}#usageToolbar nav button{padding-inline:9px}.uTable td,.uTable th{padding-inline:10px}.uBar span{font-size:9px}.uChart{padding-inline:14px}}
@@ -180,3 +181,75 @@ header #updated{flex:0 1 auto;min-width:0}
 #mapMore{display:flex;margin:10px auto}
 #usagePage .projs{overflow-x:auto}
 
+
+/* Local price book. Keep the column labels and save action visible on a MacBook. */
+#usageDialog:has(#pricePanel){width:min(760px,96vw);padding:21px 26px 17px;background:var(--paper)}
+#usageDialog:has(#pricePanel) .actions{position:sticky;bottom:-17px;background:var(--paper);border-top:1px solid var(--line);padding:12px 0 16px;margin:12px 0 -16px;z-index:1}
+#usageDialog:has(#pricePanel) .actions button{min-width:100px}
+#pricePanel{font-size:13px;line-height:1.4}
+#pricePanel small{margin:3px 0 0;font-size:11.5px;line-height:1.45}
+#pricePanel :is(.costSync,.costTools,.costBasis,.costBar,.costToggle,.costSearch,.costApply){display:flex;align-items:center;gap:10px}
+#pricePanel :is(.costTools,.costBasis){justify-content:space-between}
+#pricePanel .costSync{margin:15px 0 0;background:var(--wash);border-radius:11px;padding:12px 14px;gap:13px}
+#pricePanel .costIcon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#14ad8e1c;color:var(--teal)}
+#pricePanel #priceProblem{color:var(--warn);margin-top:6px}
+#priceProblem:empty,#uProblem:empty{display:none}
+#pricePanel button:not(.costGrid),#pricePanel select{height:31px;font-size:12px}
+#pricePanel #syncPrices,#pricePanel #priceApply{color:var(--teal);font-weight:600;background:var(--paper);border:1px solid var(--line)}
+#pricePanel #syncPrices:hover,#pricePanel #priceApply:hover{background:var(--hover)}
+#pricePanel .costToggle{position:relative;cursor:pointer;gap:7px;white-space:nowrap;font-size:12px}
+#pricePanel .costToggle input{position:absolute;opacity:0;width:25px;cursor:pointer}
+#pricePanel .costToggle span{width:28px;height:17px;background:#94a2b7;border-radius:10px;padding:2px}
+#pricePanel .costToggle span:after{content:"";display:block;width:13px;height:13px;border-radius:50%;background:white;transition:transform .15s}
+#pricePanel .costToggle input:checked+span{background:var(--teal)}
+#pricePanel .costToggle input:checked+span:after{transform:translateX(11px)}
+#pricePanel .costToggle input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+#pricePanel .costTools{margin:14px 0 9px}
+#priceFilter{min-width:max-content}
+#pricePanel #priceFilter button{height:26px;font-size:12px;padding:0 10px}
+#pricePanel #priceFilter button.on{color:var(--teal)}
+#pricePanel .costSearch{gap:4px;border:1px solid var(--line);padding:0 9px;border-radius:8px;height:32px;color:var(--muted);width:175px;min-width:100px}
+#pricePanel .costSearch:focus-within{border-color:var(--teal)}
+#pricePanel .costSearch input{border:0;width:100%;min-width:0;padding:0 3px;height:27px;font-size:12px;background:none;outline:0;color:var(--ink)}
+#pricePanel .costTable,#priceDetail{border-radius:10px;border:1px solid var(--line);overflow:hidden}
+.costGrid{width:100%;display:grid;grid-template-columns:minmax(130px,1fr) 77px 80px 76px 98px 16px;gap:6px;align-items:center;text-align:right;padding:0 12px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.costGrid>:first-child{text-align:left}
+.costGrid>:nth-child(5){justify-self:center}
+.costLabels{background:var(--wash);color:var(--muted);height:31px;font-size:11.5px}
+#priceRows{max-height:clamp(105px,calc(91vh - 493px),254px);overflow:auto;overscroll-behavior:contain}
+#priceRows button{height:35px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;outline-offset:-2px}
+#priceRows button:hover{background:var(--hover)}
+#priceRows b{font-weight:550}
+#priceRows em{font-style:normal;font-weight:400;color:var(--muted)}
+#priceRows svg{width:14px;height:14px;color:var(--muted)}
+.costTag{border-radius:5px;padding:2px 7px;font-size:11px;background:#0dae8d13;color:var(--teal)}
+.costTag.local{background:var(--wash);color:var(--muted)}
+.costTag.missing{background:#e99c3017;color:var(--warn)}
+.costTag.manual,.costTag.alias{background:#5275db13;color:var(--blue)}
+.costEmpty{text-align:center;padding:25px;color:var(--muted)}
+#pricePanel .costBasis{margin:14px 0 0}
+#pricePanel .costMoney{grid-template-columns:1fr 1fr 1.25fr;gap:16px;margin:14px 0 5px;padding-top:12px;border-top:1px solid var(--line)}
+#pricePanel .priceFields label,#pricePanel #aliasBox,#pricePanel #rates>div{font-size:12px;display:block;color:var(--muted)}
+#pricePanel :is(select,input){color:var(--ink)}
+#pricePanel input:disabled{background:var(--wash);opacity:1;color:var(--muted)}
+#pricePanel .costFX{position:relative}
+#pricePanel .costFX .costToggle{position:absolute;display:flex;right:0;top:0;color:var(--ink)}
+#pricePanel .costPrivacy{color:var(--muted)}
+#priceDetail{margin-top:12px;padding:13px 15px}
+#priceDetail .costBar strong{flex:1;font-size:14px}
+#priceDetail #aliasBox{margin:10px 0}
+#priceAlias{display:block;margin-top:4px;width:100%;height:32px;padding:0 8px}
+#priceDetail #rates{grid-template-columns:repeat(5,minmax(0,1fr));background:var(--wash);border-radius:8px;padding:11px 12px}
+#priceDetail #rates strong{display:block;color:var(--ink);font-size:15px;margin-top:4px}
+#priceLog{font-size:12px;margin-top:8px;color:var(--muted)}
+#priceLog summary{cursor:pointer}
+#priceLog>div{max-height:98px;overflow:auto}
+#pricePanel .costApply{justify-content:flex-end;margin-top:8px}
+@media(max-height:690px){
+ #usageDialog:has(#pricePanel){padding-top:14px}
+ #usageDialog:has(#pricePanel) h1{margin-bottom:7px}
+ #pricePanel .costSync{margin-top:8px;padding:8px 12px}
+ #pricePanel .costTools,#pricePanel .costBasis,#pricePanel .costMoney{margin-top:8px}
+ #pricePanel .costMoney{padding-top:8px}
+ #usageDialog:has(#pricePanel) .actions{margin-top:8px;padding-top:8px}
+}

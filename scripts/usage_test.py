@@ -128,6 +128,8 @@ with sync_playwright() as pw:
     p.fill("#uPaths", "~/Work/logs")
     p.click('[data-do="price"]')
     p.fill("#subscription", "20")
+    p.click('[data-price="gpt-5.4"]')
+    p.select_option('#priceMethod','manual')
     p.fill("#unit0", "8")
     p.select_option("#currency", "CNY")
     p.click("#uForm .primary")

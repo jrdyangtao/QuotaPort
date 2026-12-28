@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,10 @@ func usageMessage(data Fields, panel *usagePanel) usageUpdate {
 // One serial owner for SQLite and all cursor state. The UI polls a small
 // result queue without waiting for a scan, DNS, or site synchronization.
 func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<- usageUpdate) {
+	monitorPricedUsage(dir, home, requests, replies, getPriceFeed)
+}
+
+func monitorPricedUsage(dir, home string, requests <-chan usageCommand, replies chan<- usageUpdate, get priceFetcher) {
 	defer func() {
 		if recover() != nil {
 			replies <- usageMessage(Fields{"error": "本机用量服务已暂停，请重新打开应用"}, &usagePanel{Error: "本机用量服务已暂停"})
@@ -46,6 +51,48 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 		return
 	}
 	defer u.db.close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var retry time.Time
+	var generation int
+	type completedSync struct {
+		priceResult
+		generation int
+	}
+	ready := make(chan completedSync, 1)
+	var stopSync context.CancelFunc
+	resetSync := func() {
+		if stopSync != nil {
+			stopSync()
+		}
+		generation++
+		u.book.Busy = false
+		retry = time.Time{}
+	}
+	startSync := func(manual bool) bool {
+		now := time.Now()
+		if get == nil || !manual && now.Before(retry) {
+			return false
+		}
+		job := u.book.due(u.config, now, manual)
+		if !job.Prices && !job.FX {
+			return false
+		}
+		u.book.Busy = true
+		u.book.Problem = ""
+		retry = now.Add(30 * time.Minute)
+		sub, stop := context.WithCancel(ctx)
+		stopSync = stop
+		go func(id int) {
+			defer stop()
+			result := downloadRates(sub, job, get)
+			select {
+			case ready <- completedSync{result, id}:
+			case <-sub.Done():
+			}
+		}(generation)
+		return true
+	}
 	var latest *usageSnapshot
 	var tracker sessionTracker
 	var previous *sessionFeed
@@ -102,6 +149,15 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 		var cmd usageCommand
 		if !first {
 			select {
+			case result := <-ready:
+				if result.generation != generation {
+					continue
+				}
+				u.applyPrices(result.priceResult, time.Now())
+				if !failed {
+					publish("")
+				}
+				continue
 			case v, ok := <-requests:
 				if !ok {
 					return
@@ -124,11 +180,22 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 		var msg string
 		err = nil
 		switch cmd.Action {
+		case "usagePrices":
+			startSync(true)
+			publish("")
+			continue
 		case "usageClear":
 			err = u.save(u.config, true)
+			if err == nil {
+				resetSync()
+			}
 			msg = "已清除本机统计并暂停监测，原始日志保持不变"
 		case "usageSave", "usageRebuild":
+			prev := u.config
 			err = u.save(cmd.Config, false)
+			if err == nil && (prev.Currency != u.config.Currency || prev.AutoPrices != u.config.AutoPrices || prev.AutoRate != u.config.AutoRate || prev.Paused != u.config.Paused) {
+				resetSync()
+			}
 			if err == nil {
 				tracker = sessionTracker{}
 			}
@@ -165,7 +232,10 @@ func monitorUsage(dir, home string, requests <-chan usageCommand, replies chan<-
 			replies <- usageUpdate{sessions: &sessionFeed{}, script: "window.receiveSessions?.({})"}
 			continue
 		}
-		if changed || latest == nil || nextExpiry != 0 && time.Now().UnixMilli() > nextExpiry || failed || cmd.Action != "" || time.Now().Format(time.DateOnly) != lastDay {
+		if changed || first {
+			u.trackPrices(time.Now())
+		}
+		if startSync(false) || changed || latest == nil || nextExpiry != 0 && time.Now().UnixMilli() > nextExpiry || failed || cmd.Action != "" || time.Now().Format(time.DateOnly) != lastDay {
 			publish(msg)
 		}
 		failed = false
@@ -236,7 +306,7 @@ func (s *usageSnapshot) export(dir string, filter usageFilter) (string, error) {
 		v := days[k]
 		price := v.USD
 		if s.Config.Currency == "CNY" {
-			price *= s.Config.Rate
+			price *= s.rate()
 		}
 		amount := fmt.Sprintf("%.6f", price)
 		if v.Total == v.Missing {
