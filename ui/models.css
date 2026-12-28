@@ -33,6 +33,10 @@
 .winLine>span{flex:1;min-width:150px;overflow-wrap:anywhere;color:var(--muted)}
 #winAuth{padding:1px 10px;border-left:3px solid var(--teal);background:var(--wash)}
 #winConfirm{width:min(545px,92vw);font-size:13px;line-height:1.65}
+#winBudget .batchKey{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin-bottom:10px;padding:10px 12px;color:var(--ink);background:var(--wash);border:1px solid var(--line);border-radius:9px}
+#winBudget .batchKey strong{color:var(--teal)}
+#winBudget .batchKey small{width:100%;font-size:12px}
+#winBudget .batchKey small:not(.attention){color:var(--muted)}
 #winScope{white-space:pre-line;max-height:24vh;overflow:auto}
 #winConfirm label{display:block;margin:14px 0;overflow-wrap:anywhere}
 #winRun:not(:disabled),#winSubmit:not(:disabled){color:white;background:var(--teal);font-weight:600}

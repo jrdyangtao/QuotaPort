@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     def inventory(group=9,authorized=False,mfa=False,site='east',seq=None,groups=None,expired=False,problem='',saved='',note=''):
         if seq is None: seq=p.evaluate('events.at(-1).probe.Browse.Seq')
         p.evaluate('''r=>{r.Until=Date.now()+600000;if(r.Group)r.Preview={Site:r.Site,Group:r.Group,Model:'',Scope:r.Problem?'':'mock-records'+r.Seq,At:Date.now()-(r.expired?305000:0),Skipped:1,
-         Members:[{Mark:'east2',Name:'Account 2',New:true},{Mark:'east1',Name:'Account 1'}]};receiveProbes({history:[],browse:r})}''',dict(Site=site,Seq=seq,Group=group,Problem=problem,Authorized=authorized,MFA=mfa,Remembered=saved,LoginNote=note,Groups=groups or [dict(ID=9,Name='OpenAI Pool')],Models=['gpt-6.3-astra'],expired=expired))
+         Members:[{Mark:'east2',Name:'Account 2',New:true},{Mark:'east1',Name:'Account 1'}]};receiveProbes({history:[],browse:r,questions:[{ID:'dingdong-v1',Revision:'fixture',Name:'叮咚鸡',Prompt:'叮咚鸡？',Mode:'contains',Expected:'大狗叫'}]})}''',dict(Site=site,Seq=seq,Group=group,Problem=problem,Authorized=authorized,MFA=mfa,Remembered=saved,LoginNote=note,Groups=groups or [dict(ID=9,Name='OpenAI Pool')],Models=['gpt-6.3-astra'],expired=expired))
     saved='mock@example.invalid'
     inventory(saved=saved);assert saved in p.inner_text('#winSavedLabel') and sites[0]['root'] in p.inner_text('#winSavedLabel')
     previous=p.evaluate('events.at(-1).probe.Browse.Seq');p.click('#winUseSaved');reuse=p.evaluate('events.at(-1)')
@@ -114,6 +114,14 @@ with sync_playwright() as pw:
     inventory(mfa=True);p.fill('#winOTP','123456');p.click('#winLogin');assert p.evaluate('events.at(-1).action')=='windowOTP' and not p.input_value('#winOTP') and set(p.evaluate('events.at(-1).probe.Browse'))=={'Seq','Root','OTP'}
     inventory(authorized=True);assert not p.is_disabled('#winRun') and p.locator('#winAccounts input:checked').input_value()=='east2'
     assert p.is_disabled('#winConcurrency') and '不支持指定并发' in p.inner_text('#winServiceNote')
+    p.click('[data-win=all]')
+    p.select_option('#winEngine','quick')
+    p.click('#winRun')
+    assert '2 个账号共用 1 把临时 Key' in p.inner_text('#winBudget') and '整批授权上限 $5.00' in p.inner_text('#winBudget')
+    assert 'Chanshui 提交间隔' not in p.inner_text('#winBudget')
+    p.click('#winBack')
+    p.select_option('#winEngine','local')
+    p.click('[data-win=new]')
     p.select_option('#winMode','fast')
     for invalid in ['','0','33','2.5']:
         p.fill('#winConcurrency',invalid); assert p.is_disabled('#winRun')
@@ -165,7 +173,7 @@ with sync_playwright() as pw:
     p.fill('#winSecret','never-send-me');p.select_option('#winEngine','public');assert p.is_hidden('#winSecret') and not p.input_value('#winSecret')
     p.check('#winAccounts input');assert p.input_value('#winMode')=='custom' and p.is_checked('#winCustom [value=fingerprint]') and p.is_disabled('#winCustom [value=web]')
     assert p.is_disabled('#winPelican') and p.is_disabled('#winConcurrency')
-    p.click('#winRun');assert '8 分钟' in p.inner_text('#winGuardTerms') and '40 次' in p.inner_text('#winBudget')
+    p.click('#winRun');assert not p.locator('#winBudget .batchKey').count() and '8 分钟' in p.inner_text('#winGuardTerms') and '40 次' in p.inner_text('#winBudget')
     p.check('#winTerms');assert p.is_disabled('#winSubmit');p.check('#winPublic');p.click('#winSubmit')
     q=p.evaluate('events.at(-1).probe');assert 'Secret' not in q and 'never-send-me' not in str(q) and q['Window']['GuardConsent'] and q['Window']['Transfer'] and q['Window']['Limit']==40
     p.click('#winRead')
@@ -186,7 +194,9 @@ with sync_playwright() as pw:
     p.click('#winRun');assert p.is_visible('#winConfirm') and not p.is_checked('#winPublic')
     if os.environ.get('QUOTA_WINDOW_SHOTS'):
         p.screenshot(path=os.environ['QUOTA_WINDOW_SHOTS']+'/confirmation.png');p.set_viewport_size(dict(width=910,height=600))
-    assert 'Demo-Sub' in p.inner_text('#winScope') and 'gpt-6.3-astra' in p.inner_text('#winScope') and '$1.40' in p.inner_text('#winBudget')
+    assert 'Demo-Sub' in p.inner_text('#winScope') and 'gpt-6.3-astra' in p.inner_text('#winScope') and '$1.40' not in p.inner_text('#winBudget')
+    assert '2 个账号共用 1 把临时 Key' in p.inner_text('#winBudget') and '整批授权上限 $0.70' in p.inner_text('#winBudget')
+    assert '官网会收到同一把 Key' in p.inner_text('#winBudget')
     p.check('#winTerms');assert p.is_disabled('#winSubmit');p.check('#winPublic');assert not p.is_disabled('#winSubmit')
     p.click('#winBack');assert p.evaluate('events.at(-1).action')=='windowPing'
     p.click('#winRun');assert not p.is_checked('#winPublic') and not p.is_checked('#winTerms');p.press('#winBack','Escape')

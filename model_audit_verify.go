@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Stored only inside the report vault, only after the unique lease and
+// Stored only inside the report vault, only after the batch lease and
 // isolation were verified. No API key, JWT, account label, raw request IDs,
 // address or time-window matching. A local relay additionally pins every ID.
 type auditBinding struct {
@@ -21,6 +21,8 @@ type auditBinding struct {
 	CostOnly, Unknown         bool
 	Proofs                    map[string]string `json:",omitempty"`
 	checkpoint                func() error
+	Prior                     *batchInventory `json:",omitempty"`
+	next                      *batchInventory
 
 	Origin                       string
 	KeyID, Group, Account, Until int64
@@ -68,7 +70,17 @@ var errMixed = errors.New("发现其他账号或本轮以外的请求，不能�
 var errDuplicate = errors.New("用量存在重复或不唯一的请求，不能归入目标账号")
 
 func (q *auditBinding) list(ctx context.Context, w windowConn, ref string, v *auditVerification, live func() bool) (map[string]probeReceipt, error) {
+	q.next = nil
 	rows := map[string]probeReceipt{}
+	all := map[string]probeReceipt{}
+	previous := map[string]probeReceipt{}
+	limit := q.Expected
+	if q.Prior != nil {
+		if q.Prior.Count < 1 || q.Prior.Count > (maxProbeBatch-1)*100 || q.Prior.Digest == "" {
+			return nil, errReceipt
+		}
+		limit += q.Prior.Count
+	}
 	pages, total := 1, 0
 	duplicate := false
 	bad := false
@@ -97,13 +109,20 @@ func (q *auditBinding) list(ctx context.Context, w windowConn, ref string, v *au
 				bad = true
 				continue
 			}
+			if _, ok := all[rec.Request]; ok {
+				duplicate = true
+			}
+			all[rec.Request] = rec
 			if rec.Key != q.KeyID || rec.Group != q.Group || rec.Account <= 0 {
 				bad = true
-			} else if rec.Account != q.Account || len(q.Local) > 0 && !slices.Contains(q.Local, identity(ref, rec.Request)) {
+			} else if rec.Account != q.Account {
+				if q.Prior == nil {
+					mixed = true
+				}
+				previous[rec.Request] = rec
+				continue
+			} else if len(q.Local) > 0 && !slices.Contains(q.Local, identity(ref, rec.Request)) {
 				mixed = true
-			}
-			if _, ok := rows[rec.Request]; ok {
-				duplicate = true
 			}
 			rows[rec.Request] = rec
 		}
@@ -114,15 +133,25 @@ func (q *auditBinding) list(ctx context.Context, w windowConn, ref string, v *au
 		if bad {
 			return nil, errReceipt
 		}
-		if total > q.Expected || len(rows) > q.Expected {
+		if q.Prior != nil && len(previous) > q.Prior.Count {
+			return nil, errMixed
+		}
+		if total > limit || len(rows) > q.Expected {
 			return nil, errDuplicate
 		}
 	}
 	if duplicate {
 		return nil, errDuplicate
 	}
-	if len(rows) != total {
+	if len(all) != total {
 		return nil, errAuditMissing
+	}
+	if q.Prior != nil && inventoryOf(previous) != *q.Prior {
+		return nil, errMixed
+	}
+	if len(rows) == q.Expected && q.Expected > 0 {
+		next := inventoryOf(all)
+		q.next = &next
 	}
 	return rows, nil
 }

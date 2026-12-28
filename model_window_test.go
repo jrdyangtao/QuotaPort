@@ -30,6 +30,8 @@ const mockReportID = "0123456789abcdef0123456789abcdef"
 
 type mockWindow struct {
 	nativeReply                               func(http.ResponseWriter, Fields, int)
+	batchHook                                 func(*http.Request, Fields)
+	keyStates                                 []string
 	t                                         *testing.T
 	mu                                        sync.Mutex
 	cpa                                       bool
@@ -113,6 +115,9 @@ func (g *mockWindow) gateway(out http.ResponseWriter, q *http.Request) {
 	if q.Method == "POST" || q.Method == "PATCH" || q.Method == "PUT" {
 		json.NewDecoder(q.Body).Decode(&body)
 	}
+	if g.batchHook != nil {
+		g.batchHook(q, body)
+	}
 	if strings.HasPrefix(path, "/v1/") {
 		target := 0
 		for i := 1; i <= g.n; i++ {
@@ -129,6 +134,9 @@ func (g *mockWindow) gateway(out http.ResponseWriter, q *http.Request) {
 		want := mockInference
 		if !g.cpa {
 			want = g.temp.str("key")
+			if g.temp.str("status") != "active" {
+				g.t.Error("sent request through disabled key")
+			}
 		}
 		if bearer != "Bearer "+want || want == "" || q.Header.Get("X-API-Key") != "" || body.str("model") != mockModel || q.Method != "POST" {
 			g.t.Error("inference credentials or model")
@@ -244,7 +252,21 @@ func (g *mockWindow) gateway(out http.ResponseWriter, q *http.Request) {
 			return
 		}
 		if q.Method == "PUT" {
-			g.temp["expires_at"] = body.str("expires_at")
+			if next := body.str("status"); next != "" {
+				if len(body) != 1 || (next != "active" && next != "inactive") || g.temp.str("status") == next {
+					g.t.Error("bad batch key transition")
+				}
+				g.keyStates = append(g.keyStates, next)
+				if g.fault == "statusDenied" {
+					out.WriteHeader(403)
+					return
+				}
+				if g.fault != "statusIgnored" {
+					g.temp["status"] = next
+				}
+			} else {
+				g.temp["expires_at"] = body.str("expires_at")
+			}
 			if g.fault == "quota" {
 				g.temp["quota"] = 0
 			}
@@ -276,7 +298,7 @@ func (g *mockWindow) gateway(out http.ResponseWriter, q *http.Request) {
 				g.t.Error("non-minimal update")
 			}
 		}
-		if id < 1 || id > 2 || g.off[id] == off {
+		if id < 1 || id > g.n || id == 3 || g.off[id] == off {
 			g.t.Errorf("unexpected update: %s %s", q.Method, path)
 			out.WriteHeader(404)
 			return
@@ -379,7 +401,7 @@ func TestWindowEndToEnd(t *testing.T) {
 						t.Fatalf("bad result %s %v", r.Fault, r.Audit)
 					}
 				}
-				if g.store.pending() || g.writes != 2*len(list) || g.off[1] || g.off[2] || !g.off[3] || g.temp != nil || !cpa && (g.deleted != len(list) || g.issued != len(list)) {
+				if g.store.pending() || g.writes != 2*len(list) || g.off[1] || g.off[2] || !g.off[3] || g.temp != nil || !cpa && (g.deleted != 1 || g.issued != 1) {
 					t.Fatal("restoration or Key mismatch")
 				}
 				for _, s := range []string{mockAdmin, mockJWT, mockInference, "private-account", "never-persist-this", "tx-", "sk-qp-", mockReportID} {

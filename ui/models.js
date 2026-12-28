@@ -269,6 +269,26 @@ function quickOptions(Times){
         Times:{Request:Times.Request,Normal:Times.Normal,...(wcpa()?{}:{Lease:Times.Lease})},
         Quick:{ID:q?.ID,Revision:q?.Revision,Effort:$('quickEffort').value,...(nonStreamQuick()?{NonStream:true}:{})}};
 }
+function showBatchKey(n,minutes){
+    if(wcpa())return;
+    const line=document.createElement('span');
+    line.className='batchKey';
+    const title=document.createElement('strong');
+    title.textContent=n>1?`${n} 个账号共用 1 把临时 Key`:'本批创建 1 把临时 Key';
+    const detail=document.createElement('span');
+    detail.textContent=`整批授权上限 $${Number($('winQuota').value).toFixed(2)} · 有效期 ${minutes} 分钟 · 不续签`;
+    line.append(title,detail);
+    if(n>1){
+        const note=document.createElement('small');
+        const slow=!isQuick()&&(n-1)*61+15>=minutes*60;
+        note.textContent=slow?'当前有效期不足以完成全部提交，请延长或分批检测。':
+            isQuick()?'切换账号不重置额度和有效期，整批结束后删除。':'Chanshui 提交间隔至少 61 秒，等待计入有效期。';
+        if(slow)note.className='attention';
+        if(we()==='public')note.textContent+='官网会收到同一把 Key，每次启用时均可使用剩余额度。';
+        line.append(note);
+    }
+    $('winBudget').prepend(line);
+}
 function quickConfirm(input,names){
     const o=input.Window,t=o.Times,q=question(),n=names.length;
     $('winScope').textContent=[ws().name+' · '+ws().root,wcpa()?'CPA 独立实例':$('winGroup').selectedOptions[0].text,
@@ -276,7 +296,7 @@ function quickConfirm(input,names){
         `快速检测 · ${q.Name} · ${matchName(q.Mode)}`,`仅发送以下问题给本站\n${q.Prompt}`,
         `每次暂停同池其他 ${scan.Members.length-1} 个可用账号，所选目标如下`,...names].join('\n');
     $('winBudget').textContent=`共 ${n*o.Limit} 次独立付费请求，单次输出上限 2,048 Token（含推理）。每请求 ${t.Request} 秒，每账号最多 ${Math.min(wcpa()?8:30,t.Normal)} 分钟。`+
-        (wcpa()?'CPA 使用本站推理 Key，费用以账单为准。':`每账号临时 Key 有效 ${t.Lease} 分钟，授权上限 $${$('winQuota').value}，总授权 $${(n*Number($('winQuota').value)).toFixed(2)}，并非预计费用。`)+
+        (wcpa()?'CPA 使用本站推理 Key，费用以账单为准。':'额度或时间不足会停止。')+
         '回复在本机加密保存，清除检测历史时删除。取消后停止后续请求并恢复调度，已发送的请求可能计费。';
 }
 
@@ -413,7 +433,7 @@ function windowControls(){
         if(cpa&&remote&&(!guard||opt.Preset!=='custom'||opt.Sections.some(k=>!guardSections.includes(k))))issues.push(['公网组件仅支持自定义指纹、注入、工具和分词','winMode']);
         if(cpa&&!remote&&$('winSecret').value.length<8)issues.push(['填写本站推理 Key','winSecret']);
         if(!cpa&&!signed())issues.push(['登录本站用户',mfa?'winOTP':saved&&!editing&&!erasing?'winUseSaved':'winSignIn']);
-        if(!cpa&&!(quota>=.01&&quota<=10))issues.push(['额度须为 $0.01–10','winQuota']);
+        if(!cpa&&!(quota>=.01&&quota<=10&&$('winQuota').validity.valid))issues.push(['整批额度须为 $0.01–10，最多两位小数','winQuota']);
         if(!Number.isInteger(opt.Limit)||opt.Limit<1||opt.Limit>100)issues.push(['转发上限须为 1–100 整数','winLimit']);
     }
     $('winRun').disabled=!!issues.length;$('winRun').textContent=`开始检测 ${n} 个账号`;
@@ -480,11 +500,12 @@ $('winRun').onclick=()=>{
     if(isQuick())quickConfirm(input,names);
     else {
     $('winScope').textContent=[`${ws().name} · ${ws().root}`,wcpa()?'CPA 独立实例':$('winGroup').selectedOptions[0].text,`${input.Model} · ${$('winProtocol').selectedOptions[0].text}`,`${$('winEngine').selectedOptions[0].text} · ${$('winMode').selectedOptions[0].text} · ${o.API==='web'?'Web 单次并发 '+o.Concurrency:'v1 服务自行调度（不支持指定并发）'} · ${o.Pelican?'画鹈鹕':'不绘图'} ${o.Sections.join(' / ')}`,o.Address,`检测 ${n} 个账号，每次暂停同池其他 ${scan.Members.length-1} 个可用账号：`,...names].filter(Boolean).join('\n');
-    $('winBudget').textContent=`${we()==='public'&&!wcpa()?'官网直连，次数与模型限制依赖第三方':`整轮最多 ${n*o.Limit} 次转发，每次输出上限 32,768 Token`}。${wcpa()?`${we()==='public'?`组件每账号最多 ${o.Limit} 次转发，单次请求体 ≤2 MiB。`:''}CPA 按实际 Token 扣费，无美元硬上限。`:`每账号 Key 授权上限 $${$('winQuota').value}，累计授权上限（非预计费用） $${(n*Number($('winQuota').value)).toFixed(2)}；逐账号申请并撤销。`}`;
+    $('winBudget').textContent=`${we()==='public'&&!wcpa()?'官网直连，次数与模型限制依赖第三方':`整轮最多 ${n*o.Limit} 次转发，每次输出上限 32,768 Token`}。${wcpa()?`${we()==='public'?`组件每账号最多 ${o.Limit} 次转发，单次请求体 ≤2 MiB。`:''}CPA 按实际 Token 扣费，无美元硬上限。`:'额度或时间不足会停止。'}`;
     $('winBudget').textContent+=` 账号串行；${o.Pelican?'启用绘图，可能增加费用。':''}${o.API==='web'?'Web 报告、模型和作品可能进入服务历史及图集。':'v1 不进入公共报告流。'}取消会撤权恢复，但不能撤回已发内容或保证远程任务停止。`;
     const t=o.Times,minutes=Math.min(wcpa()?8:30,o.Pelican?t.Drawing:t.Normal),batch=Math.min(180,Math.ceil(n*(minutes+6+((t.Verify||300)+t.Read)/60+(t.AutoRead?3:0)+(t.AutoVerify?t.Verify/60:0))));
-    $('winBudget').textContent+=` 每请求 ${t.Request} 秒，账号 ${minutes} 分钟，批次最多 ${batch} 分钟；每次读取 ${t.Read} 秒。${wcpa()?'CPA 授权仍受 8 分钟上限约束。':`临时 Key 每账号 ${t.Lease} 分钟，不续签；核费 ${t.Verify} 秒，并发 ${t.Workers}，${t.AutoVerify?'额外自动复核一次':'无额外自动复核'}。`}会话与授权以先到为准，预留恢复时间。${t.AutoRead?'恢复后自动只读续取最多 6 轮 / 3 分钟。':'不自动续取。'}`;
+    $('winBudget').textContent+=` 每请求 ${t.Request} 秒，账号 ${minutes} 分钟，批次最多 ${batch} 分钟；每次读取 ${t.Read} 秒。${wcpa()?'CPA 授权仍受 8 分钟上限约束。':`核费 ${t.Verify} 秒，并发 ${t.Workers}，${t.AutoVerify?'额外自动复核一次':'无额外自动复核'}。`}会话与授权以先到为准，预留恢复时间。${t.AutoRead?'恢复后自动只读续取最多 6 轮 / 3 分钟。':'不自动续取。'}`;
     }
+    showBatchKey(n,o.Times.Lease);
     review=reviewKey();$('winConfirm').showModal();windowControls();
 };
 $('winBack').onclick=dropReview;$('winConfirm').oncancel=dropReview;
@@ -498,7 +519,7 @@ $('winCancel').onclick=()=>post({action:'probeCancel'});$('winRecover').onclick=
 for(const x of ['Copy','Docs','Source'])$('win'+x).onclick=()=>post({action:'audit'+x});
 window.auditCopied=ok=>$('winCopyResult').textContent=ok?' 已复制，不含站点或密钥':' 复制失败';
 const verifyNames={unknown:'归属或费用未知',complete:'完全核验',partial:'部分核验',mixed:'混号或非本轮请求',missing:'缺少用量',permission:'权限或原站点异常',fields:'字段缺失或冲突',duplicate:'重复或不唯一',interrupted:'核验中止',unverified:'未核验'};
-function verified(r){return (!r.Dimensions||r.Dimensions.AccountVerified===true)&&!r.Incomplete&&!r.RecoveryFault&&(!r.NativeCheck||r.NativeCheck.State==='complete'&&r.NativeCheck.Passed===r.Requests&&r.Recovery==='已撤权并恢复')&&!!r.Account&&r.Account===r.Target&&!r.Fault&&r.Requests>0&&r.Receipts?.length===r.Requests&&r.Receipts.every(x=>x===r.Target)&&(!r.Audit?.Document||r.Audit.Verification?.State==='complete'&&r.Audit.Verification.Passed===r.Requests)}
+function verified(r){return (!r.Dimensions||r.Dimensions.AccountVerified===true)&&!r.Incomplete&&!r.RecoveryFault&&(!r.NativeCheck||r.NativeCheck.State==='complete'&&r.NativeCheck.Passed===r.Requests&&['已撤权并恢复','已停用批次 Key 并恢复调度'].includes(r.Recovery))&&!!r.Account&&r.Account===r.Target&&!r.Fault&&r.Requests>0&&r.Receipts?.length===r.Requests&&r.Receipts.every(x=>x===r.Target)&&(!r.Audit?.Document||r.Audit.Verification?.State==='complete'&&r.Audit.Verification.Passed===r.Requests)}
 function auditText(r){if(r.Quick)return quickState(r);if(!verified(r))return '未归入账号 · 不评分';if(r.Audit?.Max)return `${r.Audit.Suspect?'模型疑点 · ':''}${r.Audit.Mode==='ability'?'能力':'渠道'} ${r.Audit.Score}/${r.Audit.Max}`;return r.Bank?.Verdict||'未评分'}
 const known=n=>Number.isFinite(n)&&n>=0?String(n):'未知';
 const unit=n=>Number.isFinite(n)&&n>=0&&n<=1?`${Number((n*100).toPrecision(6))}%`:'未知';

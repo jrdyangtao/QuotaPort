@@ -201,7 +201,7 @@ func (r modelReport) coherent() bool {
 	if q := r.Quick; q != nil && (r.Incomplete || r.Binding != "window" || r.Engine != quickEngine || r.Recovery == "" || q.Planned != r.Requests || len(q.Trials) != q.Planned) {
 		return false
 	}
-	if r.RecoveryFault != "" || r.NativeCheck != nil && (r.NativeCheck.State != "complete" || r.NativeCheck.Passed != r.Requests || r.Recovery != "已撤权并恢复") {
+	if r.RecoveryFault != "" || r.NativeCheck != nil && (r.NativeCheck.State != "complete" || r.NativeCheck.Passed != r.Requests || !r.subRestored()) {
 		return false
 	}
 	if a := r.Audit; a != nil && a.Document != nil && (a.Verification.State != "complete" || a.Verification.Passed != r.Requests || a.Reported != r.Requests) {

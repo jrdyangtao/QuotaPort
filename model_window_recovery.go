@@ -226,6 +226,12 @@ func (p *recoveryPlan) exclusive(ctx context.Context, quiet bool) error {
 // Always try to restore unrelated, verifiably owned changes even when a Key
 // cleanup fails. Never assume failure means a write did not reach the server.
 func (s windowStore) restore(ctx context.Context, p *recoveryPlan) error {
+	return s.restoreTarget(ctx, p, false)
+}
+
+// Only the live batch coordinator can keep a disabled key. Crash recovery
+// and manual recovery always call restore, which revokes unconditionally.
+func (s windowStore) restoreTarget(ctx context.Context, p *recoveryPlan, parked bool) error {
 	// A target may hit a cooldown mid-request. It must not block recovery
 	// of healthy peers. Check every owned revision as strictly as before.
 	restoring := p.Conn
@@ -239,7 +245,7 @@ func (s windowStore) restore(ctx context.Context, p *recoveryPlan) error {
 			return e
 		}
 	}
-	if p.Key != nil {
+	if !parked && p.Key != nil {
 		if e := p.revoke(ctx); e != nil {
 			problem = errWindowKey
 		} else {
@@ -254,7 +260,7 @@ func (s windowStore) restore(ctx context.Context, p *recoveryPlan) error {
 	// gateway independently reports a quiet pool. The crash guardian does this too.
 	if p.Drain {
 		// A still-live group lease could route to peers after they are re-enabled.
-		if p.Key != nil {
+		if p.Key != nil && !parked {
 			return fmt.Errorf("%w · %w", errWindowKey, errPending)
 		}
 		for attempt := 0; ; attempt++ {
@@ -273,6 +279,12 @@ func (s windowStore) restore(ctx context.Context, p *recoveryPlan) error {
 				return errPending
 			case <-time.After(500 * time.Millisecond):
 			}
+		}
+	}
+	// Recheck after draining, directly before bringing peers online.
+	if parked {
+		if e := p.readBatchKey(ctx, "inactive"); e != nil {
+			return e
 		}
 	}
 	for mark, rev := range p.Writes {
@@ -316,7 +328,7 @@ func (s windowStore) restore(ctx context.Context, p *recoveryPlan) error {
 			problem = e
 		}
 	}
-	if problem != nil || p.Key != nil || len(p.Writes) != 0 {
+	if problem != nil || p.Key != nil && !parked || len(p.Writes) != 0 {
 		if problem == nil {
 			problem = errPending
 		}
@@ -336,6 +348,12 @@ func (s windowStore) restore(ctx context.Context, p *recoveryPlan) error {
 		if _, e := p.guardStep(ctx, "close", "idle", poolMember{}); e != nil {
 			return errPending
 		}
+	}
+	if parked {
+		if live.scope() != p.Before.scope() {
+			return errDrift
+		}
+		return s.save(p)
 	}
 	if os.Remove(s.pathName()) != nil || s.sync() != nil {
 		return errJournal

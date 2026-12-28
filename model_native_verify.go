@@ -196,6 +196,7 @@ func (q *nativeBinding) verifyNative(parent context.Context, w windowConn, r *mo
 	if len(matched) != r.Requests {
 		return errNativePartial
 	}
+	q.next = list.next
 	// A later lookup must never undo an interrupted run or restore a score.
 	if r.Fault == "" && r.RecoveryFault == "" && !r.Incomplete {
 		r.Account = r.Target
